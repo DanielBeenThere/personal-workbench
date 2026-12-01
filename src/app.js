@@ -1,7 +1,7 @@
-import {api,cloudWorkspace,assignees as people} from './domain.js';
+import {api,cloudWorkspace,localDay,assignees as people} from './domain.js?v=task-due-password-20261201';
 import {dueReminders,markRemindersRead} from './task-reminders.js';
 import {searchWorkspace} from './workspace-search.js';
-import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistantSession, closeAssistantChat} from './settings.js?v=workspace-search-v4';
+import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistantSession, closeAssistantChat} from './settings.js?v=task-due-password-20261201';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.
@@ -64,13 +64,15 @@ function taskItem(task,asPriority=false) {
   const children=task.parentId?[]:state().tasks.filter(item=>item.parentId===task.id);
   const progress=children.length?Math.round(100*children.filter(item=>item.status==='已完成').length/children.length):null;
   const status=task.status==='等待中'?'waiting':task.status==='逾期'?'overdue':'';
+  const details=`<p>${task.parentId?'二级任务 · ':''}<span class="${status}">${esc(task.status)}</span>${progress===null?'':' · 完成进度 '+progress+'%'}${task.due?' · '+esc(task.due):''}</p>`;
   const summary=String(task.guidance?.summary??'').trim();
   const prompt=String(task.guidance?.prompt??'').trim();
   return `<article class="task-card ${task.priority?'priority':''} ${asPriority?'today-card':''}">
    <div class="task-copy"><h3>${!task.parentId&&!asPriority?button(icon('chevron'),'expand',`icon-button disclosure ${ui.expanded.has(task.id)?'expanded':''}`,`data-id="${esc(task.id)}" aria-expanded="${ui.expanded.has(task.id)}" aria-label="展开或折叠任务"`):''}${task.priority?icon('star'):''}${esc(task.title)}</h3>
+   ${asPriority?details:''}
    ${summary?`<p class="task-guidance-title">${esc(summary)}</p>`:''}
    ${prompt?`<p class="task-guidance-preview">${esc(prompt)}</p>`:''}
-   ${asPriority?'':`<p>${task.parentId?'二级任务 · ':''}<span class="${status}">${esc(task.status)}</span>${progress===null?'':' · 完成进度 '+progress+'%'}${task.due?' · '+esc(task.due):''}</p>`}</div>
+   ${asPriority?'':details}</div>
    ${button(asPriority?'查看任务':'编辑','edit-task',task.priority?'soft':'',`data-id="${esc(task.id)}"`)}
   </article>`;
 }
@@ -283,7 +285,7 @@ function showOptions(trigger) {
  if(active)menu.scrollTop=Math.max(0,active.offsetTop-60);
 }
 
-let focusedDialog,lastRenderedRevision,renderedView,renderedThemeId,historyObserver;
+let focusedDialog,lastRenderedRevision,lastRenderedDay,renderedView,renderedThemeId,historyObserver;
 const viewPositions=new Map();
 const dialogPositions=new WeakMap();
 const dialogTriggers=new WeakMap();
@@ -363,6 +365,7 @@ function toggleMobileSidebar(){
 }
 
 function render(origin) {
+  lastRenderedDay=localDay();
   const data=state();
   syncAssistantSession(ui,data);
   document.documentElement.dataset.theme=data.session&&data.settings.appearance==='warm'?'warm':'cool';
@@ -828,6 +831,7 @@ api.store.subscribe(next=>{
 void cloudWorkspace?.start();
 render();
 setInterval(()=>{
+ if(!ui.dialog&&!ui.chat&&!ui.section&&(ui.page==='today'||ui.page==='themes')&&lastRenderedDay!==localDay())render();
  const dot=app.querySelector('.assistant-unread');
  if(!dot)return;
  const notices=dueReminders(state());

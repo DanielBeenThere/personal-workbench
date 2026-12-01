@@ -1,4 +1,4 @@
-import {api,cloudWorkspace} from './domain.js';
+import {api,cloudWorkspace} from './domain.js?v=task-due-password-20261201';
 import {createDemoAuth,demoCredentials} from './integrations.js';
 import {createLocalModel} from './local-model.js';
 import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js';
@@ -26,12 +26,19 @@ const portraits=[['warm-female','暖色女助手'],['cool-female','冷色女助�
 const styles=[['direct','简洁直接'],['care','温暖关怀'],['fun','可爱有趣'],['custom','自定义']];
 const prompt='先给结论，再补充必要细节。优先根据工作台记录和参考资料回答。不确定就说明，缺少关键信息时问一个具体问题。不要编造事实、来源或任务进展。\n'+taskReminderGuidance;
 
+function authPasswordField(button, registration=false) {
+ return `<div class="field"><label class="field-title" for="auth-password">密码</label><div class="password-field">
+ <input id="auth-password" name="password" type="password" placeholder="输入密码" required autocomplete="${registration?'new-password':'current-password'}" autocapitalize="none" autocorrect="off" spellcheck="false">
+ ${button('显示','toggle-auth-password','text-button','aria-label="显示密码" aria-controls="auth-password"')}
+ </div></div>`;
+}
+
 export function authView(h) {
  const {ui,button,primary,field,esc,state}=h;
  if(cloudWorkspace)return `<main class="auth"><header class="page-heading"><h1>个人工作台</h1></header>
  <form data-form="auth" class="editor">
  ${field('邮箱账号','email',ui.authEmail||'','email','required autocomplete="username"')}
- ${field('密码','password','','password','required autocomplete="current-password"')}
+ ${authPasswordField(button)}
  <label class="switch-row"><span>保持登录 30 天</span><input type="checkbox" name="keepSignedIn" ${ui.keepSignedIn!==false?'checked':''}></label>
  ${ui.authMessage?`<p class="notice" role="status">${esc(ui.authMessage)}</p>`:''}
  ${primary('登录')}
@@ -44,7 +51,7 @@ export function authView(h) {
  ${reset?'':`<nav class="tabs">${button('账号登录','auth-mode',!registration?'selected':'','data-value="login"')}${button('注册新账户','auth-mode',registration?'selected':'','data-value="register"')}</nav>`}
  <form data-form="auth" class="editor">
  ${field(reset?'注册邮箱':'邮箱账号','email',ui.authEmail||'','email','placeholder="输入邮箱" required autocomplete="username"')}
- ${registration?`<div class="field"><label class="field-title" for="registration-password">密码</label><div class="password-field"><input id="registration-password" name="password" type="password" placeholder="输入密码" required autocomplete="new-password">${button('显示','toggle-registration-password','text-button','aria-label="显示密码" aria-controls="registration-password"')}</div></div>`:reset?'<p class="muted">如果该邮箱可用于找回密码，你将收到一封含重置链接的邮件。</p>':field('密码','password','','password','placeholder="输入密码" required autocomplete="current-password"')}
+ ${reset?'<p class="muted">如果该邮箱可用于找回密码，你将收到一封含重置链接的邮件。</p>':authPasswordField(button,registration)}
  ${registration?field('昵称','nickname','','text','placeholder="输入昵称" required'):''}
  ${needsCode&&!reset?`<div class="captcha"><label for="captcha">图形验证码</label><div><output aria-label="验证码">${esc(ui.captcha)}</output>${button('换一张','captcha')}</div><input id="captcha" name="captcha" placeholder="输入图片中的字符" required autocomplete="off"></div>`:''}
  ${ui.authMessage?`<p class="notice" role="status">${esc(ui.authMessage)}</p>`:''}
@@ -243,13 +250,12 @@ export async function settingsAction(action,h,event) {
  const {value,id}=control.dataset;
  switch(action){
   case 'auth-mode':if(value==='register'&&!cloudWorkspace&&ui.authMode!==value)refreshCaptcha(ui);ui.authMode=value;ui.authMessage='';render();return;
-  case 'toggle-registration-password':{
-   const input=document.getElementById('registration-password');
-   const toggle=input.form.querySelector('[data-action="toggle-registration-password"]');
+  case 'toggle-auth-password':{
+   const input=document.getElementById(control.getAttribute('aria-controls'));
    const visible=input.type==='password';
    input.type=visible?'text':'password';
-   toggle.textContent=visible?'隐藏':'显示';
-   toggle.setAttribute('aria-label',visible?'隐藏密码':'显示密码');
+   control.textContent=visible?'隐藏':'显示';
+   control.setAttribute('aria-label',visible?'隐藏密码':'显示密码');
    return;
   }
   case 'captcha':{

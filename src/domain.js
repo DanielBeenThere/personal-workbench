@@ -10,10 +10,19 @@ const storageKey = "personal-workbench:v1";
 const copy = (value) => structuredClone(value);
 const timestamp = () => new Date().toISOString();
 const identifier = () => globalThis.crypto.randomUUID();
-const localDay = () => {
+export const localDay = () => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
+function withTaskStatus(task, today) {
+  if (task.status === done || task.status === "逾期" || !/^\d{4}-\d{2}-\d{2}$/.test(task.due) || task.due >= today) return task;
+  return { ...task, status: "逾期" };
+}
+
+function withTaskStatuses(state) {
+  const today = localDay();
+  return { ...state, tasks: state.tasks.map((task) => withTaskStatus(task, today)) };
+}
 const get = (rows, id) => rows.find((row) => row.id === id);
 const nameRequired = (value, label) => {
   const name = typeof value === "string" ? value.trim() : "";
@@ -195,13 +204,17 @@ function saveTask(store, input, { confirm = false } = {}) {
   if (input.status === done && existing?.status !== done && !confirm) return { ok: false, code: "CONFIRM_REQUIRED", affected };
   return store.update((state) => {
     const previous = get(state.tasks, input.id);
+    const today = localDay();
+    // An automatically displayed status should not overwrite the underlying progress on save.
+    const status = input.status === "逾期" && previous && withTaskStatus(previous, today) !== previous
+      ? previous.status : input.status || "未开始";
     const source = sourceIdeaId && get(state.ideas, sourceIdeaId);
     if (sourceIdeaId && !source) throw new Error("原灵感已不存在，无法转换。");
     const task = {
       ...previous, ...input,
       id: input.id || identifier(), title: nameRequired(input.title ?? source?.title, "任务名称"),
       parentId: input.parentId || null, themeId: input.themeId || null, description: input.description ?? source?.body ?? "",
-      status: input.status || "未开始", due: input.due || "", assignee: input.assignee || "本人",
+      status, due: input.due || "", assignee: input.assignee || "本人",
       priority: Boolean(input.priority), prerequisites: [...new Set(input.prerequisites || [])],
       updates: mergeUpdates(previous?.updates, input.updates),
       guidance: normalizeGuidance(previous?.guidance, input.guidance || previous?.guidance),
@@ -232,7 +245,7 @@ function saveTask(store, input, { confirm = false } = {}) {
     if (task.parentId) synchronizeParent(state, task.parentId);
     if (previous?.parentId && previous.parentId !== task.parentId) synchronizeParent(state, previous.parentId);
     if (source) state.ideas = state.ideas.filter(idea => idea.id !== sourceIdeaId);
-    return { ok: true, item: task };
+    return { ok: true, item: withTaskStatus(task, today) };
   });
 }
 
@@ -312,8 +325,14 @@ function validateBackup(data) {
 }
 
 export function createApi({ storage = globalThis.localStorage, key = storageKey, store = createStore(storage, key) } = {}) {
+  const snapshot = () => withTaskStatuses(store.get());
   return {
-    store, createRemoteAdapters,
+    store: {
+      ...store,
+      get: snapshot,
+      subscribe: (listener) => store.subscribe((state) => listener(withTaskStatuses(state))),
+    },
+    createRemoteAdapters,
     tasks: {
       save: (task, options) => saveTask(store, task, options),
       remove: (id) => store.update((state) => removeTask(state, id)),
@@ -326,7 +345,7 @@ export function createApi({ storage = globalThis.localStorage, key = storageKey,
           return idea;
         });
       },
-      recommend: () => recommend(store.get()),
+      recommend: () => recommend(snapshot()),
     },
     themes: {
       save: (theme, options) => saveTheme(store, theme, options),

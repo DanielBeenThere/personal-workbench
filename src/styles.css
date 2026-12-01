@@ -223,7 +223,7 @@ img.avatar{border-color:var(--portrait-border);background:var(--portrait-backgro
 .password-field input::-ms-reveal{display:none}
 .password-field .button{position:absolute;inset-inline-end:1px;inset-block:1px;min-width:60px;padding:0 10px}
 input:not([type=checkbox]):not([type=file]),textarea,select{display:block;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;min-height:40px;background:var(--surface);line-height:1.45}
-#registration-password{padding-inline-end:66px}
+#auth-password{min-height:46px;padding-inline-end:66px}
 textarea{resize:vertical;max-width:100%}
 textarea:disabled{background:var(--disabled-surface);color:var(--disabled-text)}
 input::placeholder,textarea::placeholder{color:var(--placeholder)}
