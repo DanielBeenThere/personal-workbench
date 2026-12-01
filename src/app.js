@@ -66,13 +66,11 @@ function taskItem(task,asPriority=false) {
   const status=task.status==='等待中'?'waiting':task.status==='逾期'?'overdue':'';
   const details=`<p>${task.parentId?'二级任务 · ':''}<span class="${status}">${esc(task.status)}</span>${progress===null?'':' · 完成进度 '+progress+'%'}${task.due?' · '+esc(task.due):''}</p>`;
   const summary=String(task.guidance?.summary??'').trim();
-  const prompt=String(task.guidance?.prompt??'').trim();
   return `<article class="task-card ${task.priority?'priority':''} ${asPriority?'today-card':''}">
    <div class="task-copy"><h3>${!task.parentId&&!asPriority?button(icon('chevron'),'expand',`icon-button disclosure ${ui.expanded.has(task.id)?'expanded':''}`,`data-id="${esc(task.id)}" aria-expanded="${ui.expanded.has(task.id)}" aria-label="展开或折叠任务"`):''}${task.priority?icon('star'):''}${esc(task.title)}</h3>
-   ${asPriority?details:''}
+   ${details}
    ${summary?`<p class="task-guidance-title">${esc(summary)}</p>`:''}
-   ${prompt?`<p class="task-guidance-preview">${esc(prompt)}</p>`:''}
-   ${asPriority?'':details}</div>
+   </div>
    ${button(asPriority?'查看任务':'编辑','edit-task',task.priority?'soft':'',`data-id="${esc(task.id)}"`)}
   </article>`;
 }

@@ -168,7 +168,6 @@ img.avatar{border-color:var(--portrait-border);background:var(--portrait-backgro
 .task-card.priority h3{color:var(--active-ink)}
 .task-copy{min-width:0}.task-copy h3{display:flex;align-items:center;overflow-wrap:anywhere}.task-copy p{color:var(--sub);margin-top:4px;font-size:12px;white-space:pre-line}
 .task-guidance-title{overflow-wrap:anywhere}
-.task-guidance-preview{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 .task-card>.button{flex:none;min-height:28px;padding:4px 11px;font-size:12px}
 .today-card{align-items:flex-start;flex-direction:column}.today-card>.button{align-self:flex-end}
 .waiting{color:var(--waiting)}.overdue{color:var(--overdue)}
