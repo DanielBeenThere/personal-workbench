@@ -1,7 +1,7 @@
-import {api,cloudWorkspace,localDay,upcomingDeadlines,assignees as people} from './domain.js?v=deadline-history-20261201';
+import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=deadline-overdue-20261201';
 import {dueReminders,markRemindersRead} from './task-reminders.js';
 import {searchWorkspace} from './workspace-search.js';
-import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistantSession, closeAssistantChat} from './settings.js?v=deadline-history-20261201';
+import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistantSession, closeAssistantChat} from './settings.js?v=deadline-overdue-20261201';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.
@@ -61,13 +61,14 @@ function sidebar() {
   </aside>`;
 }
 
-function taskItem(task,{card=false,kind=''}={}) {
+function taskItem(task,{card=false,kind='',pastDue=false}={}) {
   const isTheme=kind==='theme';
   const children=isTheme||task.parentId?[]:state().tasks.filter(item=>item.parentId===task.id);
   const progress=children.length?Math.round(100*children.filter(item=>item.status==='已完成').length/children.length):null;
   const status=task.status==='等待中'?'waiting':task.status==='逾期'?'overdue':'';
   const kindLabel=isTheme?'战略主题':task.parentId?'二级任务':kind==='root'?'一级任务':'';
-  const details=`<p>${kindLabel?kindLabel+' · ':''}<span class="${status}">${esc(task.status)}</span>${progress===null?'':' · 完成进度 '+progress+'%'}${task.due?' · '+esc(task.due):''}</p>`;
+  const due=task.due?(pastDue?`<span class="overdue">${esc(task.due)}</span>`:esc(task.due)):'';
+  const details=`<p>${kindLabel?kindLabel+' · ':''}<span class="${status}">${esc(task.status)}</span>${progress===null?'':' · 完成进度 '+progress+'%'}${due?' · '+due:''}</p>`;
   const summary=String(task.guidance?.summary??'').trim();
   return `<article class="task-card ${task.priority?'priority':''} ${card?'today-card':''}">
    <div class="task-copy"><h3>${!task.parentId&&!card?button(icon('chevron'),'expand',`icon-button disclosure ${ui.expanded.has(task.id)?'expanded':''}`,`data-id="${esc(task.id)}" aria-expanded="${ui.expanded.has(task.id)}" aria-label="展开或折叠任务"`):''}${task.priority?icon('star'):''}${esc(isTheme?task.name:task.title)}</h3>
@@ -84,15 +85,17 @@ function today() {
 
 const deadlineWeekday = new Intl.DateTimeFormat('zh-CN',{weekday:'short',timeZone:'UTC'});
 function deadlines(data) {
+  const today=localDay();
   let currentYear;
-  const sections=[...upcomingDeadlines(data)].map(([day,entries])=>{
+  const sections=[...openDeadlines(data,today)].map(([day,entries])=>{
     const [year,month,date]=day.split('-').map(Number);
+    const pastDue=day<today;
     const yearHeading=year===currentYear?'':`<h2 class="deadline-year">${year} 年</h2>`;
     currentYear=year;
-    return `${yearHeading}<section class="deadline-day"><h3><time datetime="${day}">${month} 月 ${date} 日</time><small>${deadlineWeekday.format(new Date(day))}</small></h3>
-      ${entries.map(({item,kind})=>taskItem(item,{card:true,kind})).join('')}</section>`;
+    return `${yearHeading}<section class="deadline-day"><h3><time datetime="${day}"${pastDue?' class="overdue"':''}>${month} 月 ${date} 日</time><small>${deadlineWeekday.format(new Date(day))}</small></h3>
+      ${entries.map(({item,kind})=>taskItem(item,{card:true,kind,pastDue})).join('')}</section>`;
   }).join('');
-  return `${toolbar('截止日期')}<section class="deadline-list">${sections||empty('暂无即将到期的事项。')}</section>`;
+  return `${toolbar('截止日期')}<section class="deadline-list">${sections||empty('暂无设有截止日期的待办事项。')}</section>`;
 }
 
 function themeList() {
