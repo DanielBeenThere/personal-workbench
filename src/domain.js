@@ -14,6 +14,26 @@ export const localDay = () => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
+
+export function upcomingDeadlines({ themes, tasks }, today = localDay()) {
+  const entries = [
+    ...themes.map(item => ({ item, kind: "theme" })),
+    ...tasks.map(item => ({ item, kind: item.parentId ? "child" : "root" })),
+  ].filter(({ item }) => {
+    const { due, status } = item;
+    if (status === done || !/^\d{4}-\d{2}-\d{2}$/.test(due) || due < today) return false;
+    const date = new Date(due);
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === due;
+  });
+  entries.sort((a, b) => a.item.due.localeCompare(b.item.due));
+  const byDate = new Map();
+  for (const entry of entries) {
+    const { due } = entry.item;
+    if (!byDate.has(due)) byDate.set(due, []);
+    byDate.get(due).push(entry);
+  }
+  return byDate;
+}
 function withTaskStatus(task, today) {
   if (task.status === done || task.status === "逾期" || !/^\d{4}-\d{2}-\d{2}$/.test(task.due) || task.due >= today) return task;
   return { ...task, status: "逾期" };

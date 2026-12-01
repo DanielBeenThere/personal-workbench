@@ -1,4 +1,4 @@
-import {api,cloudWorkspace} from './domain.js?v=task-due-password-20261201';
+import {api,cloudWorkspace} from './domain.js?v=deadline-history-20261201';
 import {createDemoAuth,demoCredentials} from './integrations.js';
 import {createLocalModel} from './local-model.js';
 import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js';
@@ -126,7 +126,7 @@ export function ideaView(h) {
  ${field('标题（可选）','title',idea.title,'text','placeholder="留空时保存后自动提炼"')}${area('正文','body',idea.body,`rows="8" placeholder="记下你的灵感" ${idea.id?'':'required'}`)}
  ${button('按住说话','idea-voice','voice-button')}<p class="muted centered">追加到正文，可手动修改</p>${primary('确认保存')}
  ${idea.id?`<div class="button-row">${button('删除灵感','idea-delete','danger')}${button('转为正式任务','idea-convert')}</div>`:''}</form>`;
- return `${toolbar('灵感池')}<div class="ideas-list">${state().ideas.map(item=>button(`<span><strong>${esc(item.title)}</strong><small>${esc(item.body)}</small></span><b>›</b>`,'idea-open','idea-tile',`data-id="${esc(item.id)}"`)).join('')||empty('暂无灵感。')}</div><div class="idea-dock">${button('记下灵感','idea-new','soft')}<p class="muted">点按输入文字 · 长按直接说话</p></div>`;
+ return `${toolbar('灵感池','任务清单')}<div class="ideas-list">${state().ideas.map(item=>button(`<span><strong>${esc(item.title)}</strong><small>${esc(item.body)}</small></span><b>›</b>`,'idea-open','idea-tile',`data-id="${esc(item.id)}"`)).join('')||empty('暂无灵感。')}</div><div class="idea-dock">${button('记下灵感','idea-new','soft')}<p class="muted">点按输入文字 · 长按直接说话</p></div>`;
 }
 
 export function chatView(h) {

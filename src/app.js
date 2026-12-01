@@ -1,7 +1,7 @@
-import {api,cloudWorkspace,localDay,assignees as people} from './domain.js?v=task-due-password-20261201';
+import {api,cloudWorkspace,localDay,upcomingDeadlines,assignees as people} from './domain.js?v=deadline-history-20261201';
 import {dueReminders,markRemindersRead} from './task-reminders.js';
 import {searchWorkspace} from './workspace-search.js';
-import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistantSession, closeAssistantChat} from './settings.js?v=task-due-password-20261201';
+import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistantSession, closeAssistantChat} from './settings.js?v=deadline-history-20261201';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.
@@ -12,12 +12,14 @@ if(!/Android/i.test(userAgent)&&(/iPhone|iPad|iPod/i.test(userAgent)||(platform=
 const state = () => api.store.get();
 const makeId = () => crypto.randomUUID();
 const completedPageLabel = '已完成项目';
-const nav = [['today','今日重点'],['themes','任务清单'],['ideas','灵感池'],['done',completedPageLabel]];
+const nav = [['today','今日重点'],['deadlines','截止日期'],['themes','任务清单']];
 const statuses = ['未开始','进行中','等待中','逾期','已完成'];
 const customAssignee = '其他／自定义';
+const chartPageSize = 10;
+const firstTrackedChartDay = '2026-11-11';
 const ui = {
   page:'today', section:'', themeId:null, mobileTree:false, sidebar:false, collapsed:false, defaultTheme:false,
-  editingThemes:false, expanded:new Set(), dialog:null, doneTab:'details', historyDays:14, chartDays:11,
+  editingThemes:false, expanded:new Set(), dialog:null, doneTab:'details', historyDays:14, chartDays:chartPageSize,
   toast:'', chat:null, authMode:'login', authMessage:'', captcha:'', authChallenge:false,
   workspaceQuery:'', searchOrigin:null, searchTheme:false
 };
@@ -42,10 +44,9 @@ const editConfirmation = action => `<footer class="edit-confirm">${button('确�
 const empty = text=>`<p class="empty">${text}</p>`;
 const helpers = {ui,state,api,esc,button,primary,field,area,select,option,checkbox,avatar,toolbar,empty,safeURL,makeId,prettyDate};
 
-function navBar(mobile=false) {
-  const items=mobile?nav.slice(0,3):nav;
-  const current=((mobile&&ui.page==='done')||ui.page==='search')?'themes':ui.page;
-  return `<nav class="tabs main-tabs" aria-label="待办板块">${items.map(([name,label])=>button(label,'navigate',current===name?'selected':'',`data-value="${name}" ${current===name?'aria-current="page"':''}`)).join('')}</nav>`;
+function navBar() {
+  const current=['done','search','ideas'].includes(ui.page)?'themes':ui.page;
+  return `<nav class="tabs main-tabs" aria-label="待办板块">${nav.map(([name,label])=>button(label,'navigate',current===name?'selected':'',`data-value="${name}" ${current===name?'aria-current="page"':''}`)).join('')}</nav>`;
 }
 
 function accountAvatar() {
@@ -60,23 +61,38 @@ function sidebar() {
   </aside>`;
 }
 
-function taskItem(task,asPriority=false) {
-  const children=task.parentId?[]:state().tasks.filter(item=>item.parentId===task.id);
+function taskItem(task,{card=false,kind=''}={}) {
+  const isTheme=kind==='theme';
+  const children=isTheme||task.parentId?[]:state().tasks.filter(item=>item.parentId===task.id);
   const progress=children.length?Math.round(100*children.filter(item=>item.status==='已完成').length/children.length):null;
   const status=task.status==='等待中'?'waiting':task.status==='逾期'?'overdue':'';
-  const details=`<p>${task.parentId?'二级任务 · ':''}<span class="${status}">${esc(task.status)}</span>${progress===null?'':' · 完成进度 '+progress+'%'}${task.due?' · '+esc(task.due):''}</p>`;
+  const kindLabel=isTheme?'战略主题':task.parentId?'二级任务':kind==='root'?'一级任务':'';
+  const details=`<p>${kindLabel?kindLabel+' · ':''}<span class="${status}">${esc(task.status)}</span>${progress===null?'':' · 完成进度 '+progress+'%'}${task.due?' · '+esc(task.due):''}</p>`;
   const summary=String(task.guidance?.summary??'').trim();
-  return `<article class="task-card ${task.priority?'priority':''} ${asPriority?'today-card':''}">
-   <div class="task-copy"><h3>${!task.parentId&&!asPriority?button(icon('chevron'),'expand',`icon-button disclosure ${ui.expanded.has(task.id)?'expanded':''}`,`data-id="${esc(task.id)}" aria-expanded="${ui.expanded.has(task.id)}" aria-label="展开或折叠任务"`):''}${task.priority?icon('star'):''}${esc(task.title)}</h3>
+  return `<article class="task-card ${task.priority?'priority':''} ${card?'today-card':''}">
+   <div class="task-copy"><h3>${!task.parentId&&!card?button(icon('chevron'),'expand',`icon-button disclosure ${ui.expanded.has(task.id)?'expanded':''}`,`data-id="${esc(task.id)}" aria-expanded="${ui.expanded.has(task.id)}" aria-label="展开或折叠任务"`):''}${task.priority?icon('star'):''}${esc(isTheme?task.name:task.title)}</h3>
    ${details}
    ${summary?`<p class="task-guidance-title">${esc(summary)}</p>`:''}
    </div>
-   ${button(asPriority?'查看任务':'编辑','edit-task',task.priority?'soft':'',`data-id="${esc(task.id)}"`)}
+   ${button(isTheme?'查看主题':card?'查看任务':'编辑',isTheme?'edit-theme':'edit-task',task.priority?'soft':'',`data-id="${esc(task.id)}"`)}
   </article>`;
 }
 function today() {
   const list=api.tasks.recommend();
-  return `${toolbar('今日重点')}<section class="today-list"><p>今天可以优先推进的事项</p>${list.map(task=>taskItem(task,true)).join('')||empty('暂无推荐任务。')}</section>`;
+  return `${toolbar('今日重点')}<section class="today-list"><p>今天可以优先推进的事项</p>${list.map(task=>taskItem(task,{card:true})).join('')||empty('暂无推荐任务。')}</section>`;
+}
+
+const deadlineWeekday = new Intl.DateTimeFormat('zh-CN',{weekday:'short',timeZone:'UTC'});
+function deadlines(data) {
+  let currentYear;
+  const sections=[...upcomingDeadlines(data)].map(([day,entries])=>{
+    const [year,month,date]=day.split('-').map(Number);
+    const yearHeading=year===currentYear?'':`<h2 class="deadline-year">${year} 年</h2>`;
+    currentYear=year;
+    return `${yearHeading}<section class="deadline-day"><h3><time datetime="${day}">${month} 月 ${date} 日</time><small>${deadlineWeekday.format(new Date(day))}</small></h3>
+      ${entries.map(({item,kind})=>taskItem(item,{card:true,kind})).join('')}</section>`;
+  }).join('');
+  return `${toolbar('截止日期')}<section class="deadline-list">${sections||empty('暂无即将到期的事项。')}</section>`;
 }
 
 function themeList() {
@@ -91,7 +107,7 @@ function themeList() {
       return `<button class="topic-tile ${theme.priority?'priority':''} ${selected?'topic-selected':''}" data-action="${ui.editingThemes?'edit-theme':'open-theme'}" data-id="${esc(theme.id)}">${theme.priority?icon('star'):''}<span>${esc(theme.name)}</span>${trailing}</button>`;
     }).join('')}</div></section>`:'';
   }).join('')}
-  <div class="theme-footer">${ui.editingThemes?button('新建主题','edit-theme','soft'):`${button('未归类项目','open-theme','','data-id=""')}${button(completedPageLabel,'navigate','mobile-only','data-value="done"')}`}</div>${ui.editingThemes?editConfirmation('theme-mode'):''}</section>`;
+  <div class="theme-footer ${ui.editingThemes?'':'theme-shortcuts'}">${ui.editingThemes?button('新建主题','edit-theme','soft'):`${button('未归类项目','open-theme','','data-id=""')}${button(completedPageLabel,'navigate','','data-value="done"')}${button('灵感池','navigate','','data-value="ideas"')}`}</div>${ui.editingThemes?editConfirmation('theme-mode'):''}</section>`;
 }
 
 const sorted = list => [...list].sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31'));
@@ -143,22 +159,30 @@ function history() {
   },{});
   const days=Object.keys(groups);
   const latest=new Date(Math.max(Date.now(),...rows.map(row=>new Date(row.completedAt).valueOf())));
-  const oldest=days.at(-1);
+  // The original reporting period includes zero-count days with no completion entry.
+  const oldest=data.completions.reduce((earliest,entry)=>{
+    const day=iso(entry.at);
+    return day<earliest?day:earliest;
+  },[firstTrackedChartDay,iso(latest)].sort()[0]);
   const allowance=Math.max(4,...Object.values(groups).map(items=>items.length));
   const tickStep=Math.max(1, Math.ceil(allowance/6));
   const scale=Math.ceil(allowance/tickStep)*tickStep;
   const ticks=Array.from({length:scale/tickStep+1},(_,i)=>`<span>${i*tickStep}</span>`).join('');
   const details=days.slice(0,ui.historyDays).map(day=>`<section class="date-group"><h3>${day.replace(/-/g,' / ')} <small>${groups[day].length} 项</small></h3>${groups[day].map(row=>button(`<time>${new Date(row.completedAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</time>${row.type==='theme'?icon('star'):''}<span>${esc(row.label)}</span>${icon('chevron')}`,row.type==='theme'?'edit-theme':'edit-task',`history-row ${row.type}`,`data-id="${esc(row.id)}"`)).join('')}</section>`).join('');
-  const chart=Array.from({length:ui.chartDays},(_,index)=>{
-    const d=new Date(latest);d.setDate(d.getDate()-index); const key=iso(d); const items=groups[key]||[];
+  const chartDates=Array.from({length:ui.chartDays},(_,index)=>new Date(latest.getFullYear(),latest.getMonth(),latest.getDate()-index))
+    .filter(date=>iso(date)>=oldest);
+  const moreDates=iso(chartDates.at(-1))>oldest;
+  const chart=chartDates.map((d,index)=>{
+    const key=iso(d); const items=groups[key]||[];
     const counts=['theme','root','child'].map(type=>items.filter(entry=>entry.type===type).length);
     const monthStart=index>0&&d.getDate()===new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
     return `${monthStart?`<h3 class="chart-month">${d.getFullYear()} 年 ${d.getMonth()+1} 月</h3>`:''}<div class="chart-row" style="--tick-length:${tickStep/scale*100}%"><time datetime="${key}">${key.slice(5).replace('-','/')}</time><div class="bar" role="img" aria-label="主题 ${counts[0]}，一级任务 ${counts[1]}，二级任务 ${counts[2]}，合计 ${items.length}">${['theme','root','child'].map((type,j)=>`<i class="${type}" style="width:${counts[j]/scale*100}%"></i>`).join('')}<span class="bar-total" aria-hidden="true">${items.length}</span></div></div>`;
   }).join('');
   return `${toolbar(completedPageLabel,'战略主题')}<section class="history"><div class="tabs">${button('明细','history-tab',ui.doneTab==='details'?'selected':'','data-value="details"')}${button('统计','history-tab',ui.doneTab==='chart'?'selected':'','data-value="chart"')}</div>
   ${ui.doneTab==='details'?details||empty('暂无已完成任务。'):`<h3 class="chart-month">${latest.getMonth()+1} 月</h3><div class="legend"><span>战略主题</span><span>一级任务</span><span>二级任务</span></div><div class="history-chart">${chart}<div class="chart-row"><span></span><div class="chart-ticks">${ticks}</div></div><div class="chart-axis">完成数量（项）</div></div>`}
-  ${(ui.doneTab==='chart' ? oldest&&iso(new Date(latest.getFullYear(),latest.getMonth(),latest.getDate()-ui.chartDays+1))>oldest : days.length>ui.historyDays)
-    ?button('加载更多','history-more','soft'):''}</section>`;
+  ${ui.doneTab==='chart'
+    ? (moreDates?button('展开更早日期','history-more','soft chart-more'):'')
+    : (days.length>ui.historyDays?button('加载更多','history-more','soft'):'')}</section>`;
 }
 
 function taskForm(task) {
@@ -201,7 +225,7 @@ function taskForm(task) {
 }
 
 function themeForm(theme) {
-  return `<form class="editor" data-form="theme">${field('主题名称','name',theme.name,'text','required')}${select('所属分组','groupId',option('','未分组',theme.groupId||'')+state().groups.map(g=>option(g.id,g.name,theme.groupId)).join(''))}${checkbox('设为重点主题','priority',theme.priority)}${checkbox('标为已完成','completed',theme.status==='已完成')}<footer class="form-footer">${theme.id?button('删除主题','delete-theme','danger'):''}${button('取消','close-dialog')}${primary('保存修改')}</footer></form>`;
+  return `<form class="editor" data-form="theme">${field('主题名称','name',theme.name,'text','required')}${select('所属分组','groupId',option('','未分组',theme.groupId||'')+state().groups.map(g=>option(g.id,g.name,theme.groupId)).join(''))}${dateField(theme.due)}${checkbox('设为重点主题','priority',theme.priority)}${checkbox('标为已完成','completed',theme.status==='已完成')}<footer class="form-footer">${theme.id?button('删除主题','delete-theme','danger'):''}${button('取消','close-dialog')}${primary('保存修改')}</footer></form>`;
 }
 
 function groupList() {
@@ -228,7 +252,7 @@ function dialogHTML(d,underlay=false) {
   const closeButton=d.completing||converting?'':'<button type="button" data-action="close-dialog" class="button icon-button close" aria-label="关闭">×</button>';
   const heading=title?`<h2 ${underlay?'':'id="dialog-heading"'}>${title}</h2>`:'';
   const head=title?`<header>${closeButton}${extra?`<div class="page-heading">${sidebarButton('task-mobile-tool')}${heading}</div>`:heading}</header>`:'';
-  return `<div class="modal-layer ${extra}${variant}${underlay?' dialog-underlay':''}" ${underlay?'inert aria-hidden="true"':'data-action="dismiss-overlay"'}><article class="dialog" ${underlay?'':'tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="dialog-heading"'}>${head}<div class="dialog-body">${content||''}</div>${extra?`<div class="task-mobile-nav">${navBar(true)}</div>`:''}${underlay?'':floatingBack()}</article></div>`;
+  return `<div class="modal-layer ${extra}${variant}${underlay?' dialog-underlay':''}" ${underlay?'inert aria-hidden="true"':'data-action="dismiss-overlay"'}><article class="dialog" ${underlay?'':'tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="dialog-heading"'}>${head}<div class="dialog-body">${content||''}</div>${extra?`<div class="task-mobile-nav">${navBar()}</div>`:''}${underlay?'':floatingBack()}</article></div>`;
 }
 function completionGroups(dialog) {
  const affected=dialog.affected||[];
@@ -300,6 +324,7 @@ function viewKey() {
 
 function observeHistory() {
  historyObserver?.disconnect();
+ if(ui.doneTab==='chart')return;
  const button=app.querySelector('[data-action=history-more]');
  if(!button||!globalThis.IntersectionObserver)return;
  historyObserver=new IntersectionObserver(([entry])=>{
@@ -311,7 +336,7 @@ function observeHistory() {
 }
 
 function moreHistory() {
- if(ui.doneTab==='chart')ui.chartDays+=11;
+ if(ui.doneTab==='chart')ui.chartDays+=chartPageSize;
  else ui.historyDays+=14;
  render();
 }
@@ -407,12 +432,12 @@ function render(origin) {
   const section=ui.section;
   const settingsMode=Boolean(section&&section!=='groups');
   const background=ui.dialog?.completing?ui.dialog.parent:ui.dialog?.background;
-  const showBack=!ui.dialog&&(section||ui.page==='done'||((ui.page==='ideas'||ui.page==='search')&&ui.idea)||(ui.page==='themes'&&(ui.mobileTree||ui.editingThemes)));
+  const showBack=!ui.dialog&&(section||ui.page==='done'||ui.page==='ideas'||(ui.page==='search'&&ui.idea)||(ui.page==='themes'&&(ui.mobileTree||ui.editingThemes)));
   const body=section==='groups'?`${toolbar('编辑分组','战略主题')}${groupList()}` : section ? settingsView(helpers) :
     ui.page==='themes'?themes() : ui.page==='search'?(ui.idea?ideaView(helpers):workspaceSearch(data)) :
-    ui.page==='ideas'?ideaView(helpers) : ui.page==='done'?history():today();
+    ui.page==='ideas'?ideaView(helpers) : ui.page==='done'?history() : ui.page==='deadlines'?deadlines(data):today();
   app.innerHTML=`<div class="workspace ${ui.collapsed?'collapsed':''}">${sidebar()}<main><header class="desktop-header">${sidebarButton('',ui.collapsed?'展开侧栏':'收起侧栏')}`+
-    `<strong>待办清单</strong>${navBar()}</header><div class="page"${settingsMode?' data-secondary':''}>${cloudStatusNotice()}${body}</div>${settingsMode?'':`<div class="mobile-nav">${navBar(true)}</div>`}</main>
+    `<strong>待办清单</strong>${navBar()}</header><div class="page"${settingsMode?' data-secondary':''}>${cloudStatusNotice()}${body}</div>${settingsMode?'':`<div class="mobile-nav">${navBar()}</div>`}</main>
   ${button(avatar(data.settings.assistant.avatar)+`<span class="assistant-unread" aria-hidden="true" ${dueReminders(data).some(item=>item.unread)?'':'hidden'}></span>`,'chat-toggle','assistant-launcher',`aria-label="小助手" aria-description="${dueReminders(data).some(item=>item.unread)?'有未读任务提醒':''}" aria-haspopup="dialog" aria-expanded="${Boolean(ui.chat)}" ${ui.chat?'aria-controls="assistant-dialog"':''}`)}${ui.chat?chatView(helpers):''}${dialogHTML(background,true)}${dialogHTML(ui.dialog)}
   ${showBack?floatingBack():''}${ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:''}</div>`;
   if(origin?.page)app.querySelector('.page').replaceWith(origin.page);
@@ -499,7 +524,7 @@ function navigate(value) {
  if(value==='done'&&ui.page!=='done'){
   ui.completedOrigin={page:ui.page,themeId:ui.themeId,mobileTree:ui.mobileTree,editingThemes:ui.editingThemes};
  }else if(value!=='done')ui.completedOrigin=null;
- if(ui.page==='search')ui.idea=null;
+ if(ui.page==='search'||ui.page==='ideas')ui.idea=null;
  Object.assign(ui,{page:value,section:'',mobileTree:false,editingThemes:false,dialog:null,sidebar:false,settingsOrigin:null,searchOrigin:null,searchTheme:false});
  render();
 }
@@ -549,7 +574,10 @@ function goBack() {
   }
  }else if(ui.searchTheme){
   Object.assign(ui,{page:'search',mobileTree:false,searchTheme:false});
- }else if(ui.page==='ideas')ui.idea=null;
+ }else if(ui.page==='ideas'){
+  if(ui.idea)ui.idea=null;
+  else {navigate('themes');return;}
+ }
  else if(ui.page==='done'){
   Object.assign(ui,ui.completedOrigin||{page:'themes',mobileTree:false});
   ui.completedOrigin=null;
@@ -698,7 +726,7 @@ app.addEventListener('submit',async event=>{
  try {
   if(type==='task'){await saveTask(applyTaskFields(form));return;}
   const fd=new FormData(form),values=Object.fromEntries(fd);
-  if(type==='theme'){const item={...ui.dialog.item,name:values.name,groupId:values.groupId,status:values.completed?'已完成':'进行中',priority:!!values.priority};await saveTheme(item);return;}
+  if(type==='theme'){const item={...ui.dialog.item,name:values.name,groupId:values.groupId,due:values.due,status:values.completed?'已完成':'进行中',priority:!!values.priority};await saveTheme(item);return;}
   if(type==='group'){const item={...ui.dialog.item,name:values.name.trim()};if(!item.name)return;api.store.update(data=>{if(!item.id)data.groups.push({...item,id:makeId()});else Object.assign(data.groups.find(g=>g.id===item.id),item);});close();return;}
   if(type==='progress'){const body=values.body.trim();if(!body)return;const parent=ui.dialog.parent.item;(parent.updates??=[]).push({id:makeId(),body,at:new Date().toISOString(),author:state().account.displayName||'本人'});close();return;}
   if(type==='guidance'){const item=ui.dialog.parent.item;item.guidance={...item.guidance,summary:values.summary.trim()||values.prompt.trim().split(/[。！？\n]/)[0].slice(0,56),prompt:values.prompt,references:[...form.querySelectorAll('.reference-row')].map(row=>({name:row.querySelector('[name="referenceName"]').value,url:row.querySelector('[name="referenceUrl"]').value})).filter(ref=>ref.name||ref.url)};close();return;}
@@ -829,7 +857,7 @@ api.store.subscribe(next=>{
 void cloudWorkspace?.start();
 render();
 setInterval(()=>{
- if(!ui.dialog&&!ui.chat&&!ui.section&&(ui.page==='today'||ui.page==='themes')&&lastRenderedDay!==localDay())render();
+ if(!ui.dialog&&!ui.chat&&!ui.section&&['today','themes','deadlines'].includes(ui.page)&&lastRenderedDay!==localDay())render();
  const dot=app.querySelector('.assistant-unread');
  if(!dot)return;
  const notices=dueReminders(state());
