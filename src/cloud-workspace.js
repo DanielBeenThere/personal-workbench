@@ -223,6 +223,38 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
       if (row.revision > remoteRevision) apply(row, user);
       return structuredClone(state);
     },
+    async saveDailyFocus(result, edit) {
+      const user = identity;
+      if (!user) return false;
+      await this.readForAssistant();
+      if (user !== identity || writing || hasChanges()) return false;
+      const draft = structuredClone(state);
+      if (!edit(draft, result)) return false;
+      draft.revision += 1;
+      writing = true;
+      try {
+        const accessToken = await token();
+        if (user !== identity) return false;
+        const row = await data.save(user.id, remoteRevision, draft, crypto.randomUUID(), accessToken);
+        if (!row || user !== identity) return false;
+        if (hasChanges()) {
+          remoteRevision = row.revision;
+          edit(state, result);
+          state.revision += 1;
+          if (pending) {
+            edit(pending.snapshot, result);
+            pending.snapshot.revision = state.revision;
+          }
+          notify();
+        } else apply(row, user);
+        return true;
+      } finally {
+        if (user === identity) {
+          writing = false;
+          if (hasChanges()) void flush();
+        }
+      }
+    },
     store: {
       get: () => structuredClone(state),
       update(edit) {

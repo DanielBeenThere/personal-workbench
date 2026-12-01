@@ -1,7 +1,7 @@
-import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=deadline-overdue-20261201';
+import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=daily-focus-20261202';
 import {dueReminders,markRemindersRead} from './task-reminders.js';
 import {searchWorkspace} from './workspace-search.js';
-import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistantSession, closeAssistantChat} from './settings.js?v=deadline-overdue-20261201';
+import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead} from './settings.js?v=daily-focus-20261202';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.
@@ -435,13 +435,14 @@ function render(origin) {
   const section=ui.section;
   const settingsMode=Boolean(section&&section!=='groups');
   const background=ui.dialog?.completing?ui.dialog.parent:ui.dialog?.background;
+  const unreadAssistant=hasUnreadDailyFocus(data)||dueReminders(data).some(item=>item.unread);
   const showBack=!ui.dialog&&(section||ui.page==='done'||ui.page==='ideas'||(ui.page==='search'&&ui.idea)||(ui.page==='themes'&&(ui.mobileTree||ui.editingThemes)));
   const body=section==='groups'?`${toolbar('编辑分组','战略主题')}${groupList()}` : section ? settingsView(helpers) :
     ui.page==='themes'?themes() : ui.page==='search'?(ui.idea?ideaView(helpers):workspaceSearch(data)) :
     ui.page==='ideas'?ideaView(helpers) : ui.page==='done'?history() : ui.page==='deadlines'?deadlines(data):today();
   app.innerHTML=`<div class="workspace ${ui.collapsed?'collapsed':''}">${sidebar()}<main><header class="desktop-header">${sidebarButton('',ui.collapsed?'展开侧栏':'收起侧栏')}`+
     `<strong>待办清单</strong>${navBar()}</header><div class="page"${settingsMode?' data-secondary':''}>${cloudStatusNotice()}${body}</div>${settingsMode?'':`<div class="mobile-nav">${navBar()}</div>`}</main>
-  ${button(avatar(data.settings.assistant.avatar)+`<span class="assistant-unread" aria-hidden="true" ${dueReminders(data).some(item=>item.unread)?'':'hidden'}></span>`,'chat-toggle','assistant-launcher',`aria-label="小助手" aria-description="${dueReminders(data).some(item=>item.unread)?'有未读任务提醒':''}" aria-haspopup="dialog" aria-expanded="${Boolean(ui.chat)}" ${ui.chat?'aria-controls="assistant-dialog"':''}`)}${ui.chat?chatView(helpers):''}${dialogHTML(background,true)}${dialogHTML(ui.dialog)}
+  ${button(avatar(data.settings.assistant.avatar)+`<span class="assistant-unread" aria-hidden="true" ${unreadAssistant?'':'hidden'}></span>`,'chat-toggle','assistant-launcher',`aria-label="小助手" aria-description="${unreadAssistant?'有未读小助手消息':''}" aria-haspopup="dialog" aria-expanded="${Boolean(ui.chat)}" ${ui.chat?'aria-controls="assistant-dialog"':''}`)}${ui.chat?chatView(helpers):''}${dialogHTML(background,true)}${dialogHTML(ui.dialog)}
   ${showBack?floatingBack():''}${ui.toast?`<div class="toast" role="status">${esc(ui.toast)}</div>`:''}</div>`;
   if(origin?.page)app.querySelector('.page').replaceWith(origin.page);
   if(origin?.dialogLayer)app.querySelector('.modal-layer:not([inert])').replaceWith(origin.dialogLayer);
@@ -855,20 +856,26 @@ api.store.subscribe(next=>{
   if(!changedAccount&&(next.revision===lastRenderedRevision||ui.dialog&&next.session))return;
   if(!next.session){ui.dialog=null;ui.chat=null;}
   render();
+  runDailyFocus(helpers);
  });
 });
 void cloudWorkspace?.start();
 render();
+runDailyFocus(helpers);
+setInterval(()=>runDailyFocus(helpers),10000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)runDailyFocus(helpers);});
 setInterval(()=>{
  if(!ui.dialog&&!ui.chat&&!ui.section&&['today','themes','deadlines'].includes(ui.page)&&lastRenderedDay!==localDay())render();
  const dot=app.querySelector('.assistant-unread');
  if(!dot)return;
- const notices=dueReminders(state());
- const unread=notices.some(item=>item.unread);
- if(unread&&ui.chat&&!ui.chat.trial&&!ui.dialog){
+ const current=state(),notices=dueReminders(current);
+ const daily=hasUnreadDailyFocus(current);
+ const unread=daily||notices.some(item=>item.unread);
+ if(unread&&ui.chat&&!ui.chat.trial&&!ui.chat.searchOpen&&!ui.dialog){
   markRemindersRead(api,notices);
+  markDailyFocusRead(current);
   return;
  }
  dot.hidden=!unread;
- dot.parentElement.setAttribute('aria-description',unread?'有未读任务提醒':'');
+ dot.parentElement.setAttribute('aria-description',unread?'有未读小助手消息':'');
 },1000);

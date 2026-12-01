@@ -1,7 +1,7 @@
 import { makeDemoContent } from "./demo-content.js";
 import { parseLegacyBoard } from "./legacy-board.js";
 import { createRemoteAdapters } from "../domain/remote-adapters.mjs";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=daily-focus-20261202";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
 export const assignees = ["本人", "Hermes", "Codex", "Workbuddy", "其他／自定义"];
@@ -300,21 +300,72 @@ function saveTheme(store, input, { confirm = false } = {}) {
   });
 }
 
-function recommend(state) {
+export const dailyFocusGuidance = "每天北京时间早上 7 点执行今日重点。到点未打开工作台时，下次登录或恢复会话后只补最近一次。优先考虑逾期和临期，其次是重点、前置和基础性任务，再考虑需要提前启动的事项。最多推荐 5 项，并简明说明理由和本人、AI Agent 或外部资源可以怎样推进。";
+
+export function dailyFocusSlot(now=Date.now()) {
+  // Beijing's 07:00 cutoff is 23:00 UTC on the preceding calendar date.
+  return new Date(now + 60 * 60 * 1000).toISOString().slice(0,10);
+}
+
+export function dailyFocusCandidates(state, day=dailyFocusSlot()) {
   const tasks = new Map(state.tasks.map((task) => [task.id, task]));
-  const order = (a, b) => Number(Boolean(b.priority)) - Number(Boolean(a.priority))
-    || (a.due || "9999").localeCompare(b.due || "9999");
-  const selected = new Map();
-  function consider(task, visiting = new Set()) {
-    if (!task || task.status === done || visiting.has(task.id)) return;
+  const active=state.tasks.filter(task=>task.status!==done);
+  const dayStart=Date.parse(day);
+  const daysToDue=task=>{
+    const due=Date.parse(task.due);
+    return Number.isFinite(due)?(due-dayStart)/86400000:task.status==="逾期"?-1:Infinity;
+  };
+  const compareUrgency=(a,b)=>Number(Boolean(b.priority))-Number(Boolean(a.priority))
+    || (a.due||"9999").localeCompare(b.due||"9999");
+  const selected=new Map();
+  function consider(task, origin, visiting = new Set()) {
+    if (visiting.has(task.id)) return;
     const blocked = (task.prerequisites || []).map((id) => tasks.get(id)).filter((item) => item && item.status !== done);
     if (blocked.length) {
       const next = new Set(visiting).add(task.id);
-      blocked.sort(order).forEach((item) => consider(item, next));
-    } else if (selected.size < 5) selected.set(task.id, task);
+      blocked.forEach(item=>consider(item,origin,next));
+      return;
+    }
+    const entry=selected.get(task.id)||{task,unblocks:new Map()};
+    if(origin!==task)entry.unblocks.set(origin.id,origin);
+    selected.set(task.id,entry);
   }
-  [...tasks.values()].sort(order).forEach((task) => consider(task));
-  return [...selected.values()];
+  active.forEach(task=>consider(task,task));
+  const ranked=[...selected.values()].map(({task,unblocks})=>{
+    const dependent=[...unblocks.values()].sort(compareUrgency);
+    const due=Math.min(daysToDue(task),...dependent.map(daysToDue));
+    const urgency=due<=0?0:due<=3?1:due<=7?2:due<=30?3:4;
+    const priority=Number(Boolean(task.priority));
+    const context=[task.title,task.description,task.guidance?.summary].join(" ");
+    const foundational=/基础|底座|前置|搭建|初始化|foundation/i.test(context);
+    const lead=/提前|周期|排期|等候|等待|审批|审核|预约|排队|采购|lead.?time/i.test(context)||task.status==="等待中";
+    const reasons=[];
+    if(due<0)reasons.push(task.due&&daysToDue(task)<0?"已逾期":"关联任务已逾期");
+    else if(due<=7)reasons.push(due===0?"今天到期或需先解锁今天到期的任务":`${due} 天内有截止期限`);
+    if(priority)reasons.push("重点任务");
+    if(dependent.length)reasons.push(`可解锁 ${dependent.length} 项后续任务`);
+    if(foundational)reasons.push("基础性工作");
+    if(lead)reasons.push("可能需要提前排期或等待反馈");
+    return {task,urgency,due,priority,foundation:Number(foundational),lead:Number(lead),dependencies:dependent.length,
+      reason:reasons.join("、")||"当前可直接推进"};
+  });
+  return ranked.sort((a,b)=>a.urgency-b.urgency||(a.urgency<4?a.due-b.due:0)||b.priority-a.priority||
+    b.dependencies-a.dependencies||b.foundation-a.foundation||b.lead-a.lead||a.task.id.localeCompare(b.task.id)).slice(0,5);
+}
+
+function recommend(state) {
+  const today=state.settings.dailyFocus?.at(-1);
+  const ranked=dailyFocusCandidates(state).map(({task})=>task);
+  if(today?.slot!==dailyFocusSlot())return ranked;
+  const active=new Map(state.tasks.filter(task=>task.status!==done).map(task=>[task.id,task]));
+  return today.ids.map(id=>active.get(id)).filter(Boolean);
+}
+
+export function applyDailyFocus(state, result) {
+  const history=state.settings.dailyFocus||[];
+  if(history.at(-1)?.slot>=result.slot)return false;
+  state.settings.dailyFocus=[...history,result];
+  return true;
 }
 
 function exportData(state) {

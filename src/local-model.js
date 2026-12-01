@@ -113,7 +113,7 @@ export function createLocalModel(fetcher = fetch, { serviceName = "本地模型�
       resetSession();
       if (persistence && current()) await save(null);
     },
-    async send({ transcript, text, assistant, accountName, memory = "", thinking = false, runTool, onProgress, isCurrent = () => true }) {
+    async send({ transcript, text, assistant, accountName, memory = "", thinking = false, runTool, onProgress, isCurrent = () => true, searchQueries }) {
       const connection = current();
       if (!connection) throw new Error("请先在「设置 → 小助手与模型」连接 DeepSeek。");
       const { model, search } = connection;
@@ -168,6 +168,7 @@ export function createLocalModel(fetcher = fetch, { serviceName = "本地模型�
             const args = JSON.parse(call.function.arguments);
             if (call.function.name === "search_public_web") {
               if (!search) throw new Error("联网搜索已关闭。");
+              if (searchQueries && !searchQueries.includes(args?.query)) throw new Error("定时推荐仅允许使用提供的公开搜索词。");
               const found = await request("search", { ...credentials, model, thinking, query: args?.query });
               for (const source of found.sources) sources.set(source.url, source);
               result = { ok: true, ...found };
