@@ -490,3 +490,9 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 }
 .dropdown>label{font-size:13px;color:var(--sub);font-weight:650}
 .message-sources{margin:8px 0 0;padding-left:19px;font-size:12px}.message-sources a{color:var(--strong-accent)}
+
+.settings-version{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;color:var(--sub);font-size:13px}
+.release-history .settings-card>header{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+.release-history :is(small,time){color:var(--sub);font-size:12px}
+.release-history ul{padding-inline-start:20px;margin:0}.release-history li+li{margin-top:4px}
+.release-history>.button{justify-self:center}

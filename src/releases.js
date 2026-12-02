@@ -1,0 +1,13 @@
+// Newest first. Set the candidate's date when its production release is authorized.
+export const releases = [
+  { version: "v1.0.0", date: "2026-12-02", bump: "baseline", changes: ["设置页新增应用版本号和更新日志，保留早期版本的更新记录。"] },
+  { version: "app-2026.12.02-助手工具", date: "2026-12-02", legacy: true, changes: ["小助手支持按父任务和组合条件查询，并可一次确认后批量执行。"] },
+  { version: "app-2026.12.01.4", date: "2026-12-01", legacy: true, changes: ["截止日期页可查看逾期事项，逾期状态和日期以深红色显示。"] },
+  { version: "app-2026.12.01.3", date: "2026-12-01", legacy: true, changes: ["新增截止日期页，调整任务清单与灵感池入口。", "已完成统计默认展示 10 天，并可向前展开。"] },
+  { version: "app-2026.12.01.2", date: "2026-12-01", legacy: true, changes: ["任务卡片按标题、状态与计划完成时间、下一步指导摘要的顺序展示。"] },
+  { version: "app-2026.12.01.1", date: "2026-12-01", legacy: true, changes: ["今日重点显示进度与计划完成时间，超过计划日期的未完成任务自动标为逾期。", "登录页支持显示或隐藏密码。"] },
+  { version: "app-2026.11.25.4", date: "2026-12-01", legacy: true, changes: ["新增任务清单搜索，可按标题和正文查找主题、两级任务和灵感。"] },
+  { version: "app-2026.11.25.3", date: "2026-11-25", legacy: true, changes: ["模型连接设置按账号保存，刷新或重新登录后可恢复。"] },
+  { version: "app-2026.11.25.2", date: "2026-11-25", legacy: true, changes: ["线上小助手接通 DeepSeek，验证成功后展示经过遮盖的 API Key。"] },
+  { version: "app-2026.11.25.1", date: "2026-11-25", legacy: true, changes: ["灵感和任务可以互相转换。"] },
+];

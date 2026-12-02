@@ -1,6 +1,6 @@
-import { updateAssistantMemory } from "./assistant-memory.js?v=assistant-settings-task-expand-20261202";
-import { reminderTime } from "./task-reminders.js?v=assistant-settings-task-expand-20261202";
-import { createApi } from "./domain.js?v=assistant-workspace-tools-20261202";
+import { updateAssistantMemory } from "./assistant-memory.js?v=v1.0.0";
+import { reminderTime } from "./task-reminders.js?v=v1.0.0";
+import { createApi } from "./domain.js?v=v1.0.0";
 
 const fields = {
   tasks: ["title", "description", "themeId", "parentId", "status", "due", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],

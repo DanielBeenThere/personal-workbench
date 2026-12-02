@@ -1,7 +1,7 @@
-import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=assistant-workspace-tools-20261202';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=assistant-settings-task-expand-20261202';
-import {searchWorkspace} from './workspace-search.js';
-import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead} from './settings.js?v=assistant-workspace-tools-20261202';
+import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=v1.0.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.0.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.0.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead} from './settings.js?v=v1.0.0';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.
@@ -339,15 +339,22 @@ function viewKey() {
 
 function observeHistory() {
  historyObserver?.disconnect();
- if(ui.doneTab==='chart')return;
- const button=app.querySelector('[data-action=history-more]');
+ const releaseLog=ui.section==='release-history';
+ if(!releaseLog&&ui.doneTab==='chart')return;
+ const button=app.querySelector(releaseLog?'[data-action=release-history-more]':'[data-action=history-more]');
  if(!button||!globalThis.IntersectionObserver)return;
  historyObserver=new IntersectionObserver(([entry])=>{
   if(!button.isConnected||!entry.isIntersecting||ui.dialog)return;
   historyObserver.disconnect();
-  moreHistory();
- },{rootMargin:'0px 0px 60px 0px'});
+  if(releaseLog)moreReleaseHistory(button);
+  else moreHistory();
+ },{rootMargin:releaseLog?'0px':'0px 0px 60px 0px'});
  historyObserver.observe(button);
+}
+
+function moreReleaseHistory(button) {
+ appendReleaseHistory(button,ui,esc);
+ observeHistory();
 }
 
 function moreHistory() {
@@ -445,6 +452,10 @@ function render(origin) {
     ui.defaultTheme=true;
   }
   const section=ui.section;
+  if(section==='release-history'&&renderedView!==viewKey()){
+    ui.releaseLogCount=0;
+    viewPositions.delete(viewKey());
+  }
   const settingsMode=Boolean(section&&section!=='groups');
   const background=ui.dialog?.completing?ui.dialog.parent:ui.dialog?.background;
   const unreadAssistant=hasUnreadDailyFocus(data)||dueReminders(data).some(item=>item.unread);
@@ -479,6 +490,9 @@ function render(origin) {
   renderedView=nextView;
   renderedThemeId=ui.themeId;
   window.scrollTo(0,viewPositions.get(renderedView)||0);
+  if(section==='release-history'&&!ui.releaseLogCount){
+    appendReleaseHistory(app.querySelector('[data-action=release-history-more]'),ui,esc);
+  }
   const underlay=app.querySelector('.dialog-underlay .dialog');
   if(underlay&&background)underlay.scrollTop=dialogPositions.get(background)||0;
   const dialog=app.querySelector('.dialog[role=dialog]');
@@ -579,7 +593,7 @@ function goBack() {
   else {close();return;}
  }else if(ui.section==='settings'){returnFromSettings();return;}
  else if(ui.section){
-  ui.section=ui.section==='assistant-avatars'?'personalization':['nickname','password','avatar','model','personalization'].includes(ui.section)?'settings':'';
+  ui.section=ui.section==='assistant-avatars'?'personalization':['nickname','password','avatar','model','personalization','release-history'].includes(ui.section)?'settings':'';
  }else if(ui.page==='search'){
   if(ui.idea)ui.idea=null;
   else {
@@ -743,6 +757,7 @@ app.addEventListener('click',async event=>{
   if(action==='group-move'){moveGroup(id);return;}
   if(action==='history-tab'){ui.doneTab=value;render();return;}
   if(action==='history-more'){moreHistory();return;}
+  if(action==='release-history-more'){moreReleaseHistory(target);return;}
   if(action==='dismiss-overlay'){if(backdrop?.released&&backdrop.target===target&&event.target===target)close();return;}
   if(action==='close-dialog'){close();return;}
   if(action==='confirm'){await ui.dialog.run();return;}

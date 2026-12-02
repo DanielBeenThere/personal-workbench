@@ -1,10 +1,11 @@
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=assistant-workspace-tools-20261202';
-import {createDemoAuth,demoCredentials} from './integrations.js';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=assistant-workspace-tools-20261202';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js';
-import {runWorkspaceTool} from './workspace-tools.js?v=assistant-workspace-tools-20261202';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=assistant-settings-task-expand-20261202';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=assistant-settings-task-expand-20261202';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.0.0';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.0.0';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.0.0';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.0.0';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.0.0';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.0.0';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.0.0';
+import {releases} from './releases.js?v=v1.0.0';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -38,6 +39,23 @@ const modelConnection=settings=>model.connection||settings.model;
 const portraits=[['warm-female','暖色女助手'],['cool-female','冷色女助手'],['warm-male','暖色男助手'],['cool-male','冷色男助手']];
 const styles=[['direct','简洁直接'],['care','温暖关怀'],['fun','可爱有趣'],['custom','自定义']];
 const prompt=defaultAssistantStyle;
+const isReleaseBuild=Boolean(globalThis.document?.querySelector('meta[name="workbench-release"]'));
+
+const releaseCard=(entry,esc)=>`<article class="settings-card"><header><h2>${esc(entry.version)}</h2>${entry.legacy?'<small>早期版本</small>':''}</header>
+ ${entry.date?`<time datetime="${esc(entry.date)}">${esc(entry.date)}</time>`:'<small>待发布</small>'}
+ <ul>${entry.changes.map(change=>`<li>${esc(change)}</li>`).join('')}</ul></article>`;
+
+export function appendReleaseHistory(control,ui,esc) {
+ const previous=control.previousElementSibling;
+ const bottom=previous?.getBoundingClientRect().bottom??0;
+ const limit=previous?bottom+window.innerHeight:window.innerHeight;
+ while(ui.releaseLogCount<releases.length){
+  control.insertAdjacentHTML('beforebegin',releaseCard(releases[ui.releaseLogCount++],esc));
+  if(control.previousElementSibling.getBoundingClientRect().bottom>=limit)break;
+ }
+ if(ui.releaseLogCount>=releases.length)control.remove();
+}
+
 
 function authPasswordField(button, registration=false) {
  return `<div class="field"><label class="field-title" for="auth-password">密码</label><div class="password-field">
@@ -95,7 +113,10 @@ export function settingsView(h) {
   <section class="settings-card"><h2>小助手与模型</h2><p class="muted">DeepSeek · ${connection.status==='connected'?'已连接':'未连接'}</p><div class="button-row">${button('配置 API Key','setting-section','','data-value="model"')}${button('个性化小助手','setting-section','','data-value="personalization"')}</div></section>
   <section class="settings-card"><h2>数据与备份</h2><div class="button-row">${button('导出备份','export-backup')}${button('从备份导入','import-backup','','title="支持 JSON 备份和旧版 HTML 待办清单"')}</div>${cloudWorkspace?'':toggle('自动备份','auto-backup',settings.autoBackup)}<input hidden id="backup-input" type="file" accept=".json,.html,.htm,application/json,text/html" data-onchange="backup-file"></section>
   ${button('退出登录','logout','danger')}
+  <footer class="settings-version"><span>版本 ${esc(releases[0].version)}${isReleaseBuild?'':' · 本地预览'}</span>${button('更新日志','setting-section','text-button','data-value="release-history"')}</footer>
  </div>`;
+ if(ui.section==='release-history')return `${toolbar('更新日志','设置')}<section class="settings-stack release-history" aria-label="更新日志">${releases.slice(0,ui.releaseLogCount).map(entry=>releaseCard(entry,esc)).join('')}
+  ${ui.releaseLogCount<releases.length?button('加载更早版本','release-history-more','soft'):''}</section>`;
  if(ui.section==='nickname')return `${toolbar('修改昵称','设置')}<form class="editor settings-form" data-form="nickname">${field('昵称','nickname',account.displayName,'text','required')}${primary('保存昵称')}</form>`;
  if(ui.section==='password')return `${toolbar('修改密码','设置')}<form class="editor settings-form" data-form="password">${field('当前密码','oldPassword','','password','required')}${field('新密码','newPassword','','password','required minlength="6"')}${field('确认新密码','checkPassword','','password','required')}${primary('保存密码')}</form>`;
  if(ui.section==='avatar')return `${toolbar('上传头像','设置')}<form class="editor settings-form" data-form="avatar"><span>当前头像</span><div class="avatar-preview">${ui.avatarDraft?`<img class="avatar" src="${esc(ui.avatarDraft)}" alt="头像预览">`:accountAvatar()}</div><input name="image" type="file" accept="image/*" data-onchange="avatar-file" required>${primary('确认上传')}</form>`;

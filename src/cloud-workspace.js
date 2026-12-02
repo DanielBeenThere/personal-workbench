@@ -1,4 +1,4 @@
-import { createCloudData } from "./cloud-data.js";
+import { createCloudData } from "./cloud-data.js?v=v1.0.0";
 
 export const cloudMode = Boolean(globalThis.document?.querySelector('meta[name="workbench-cloud"]')) ||
   new URLSearchParams(globalThis.location?.search).get("cloud") === "1";

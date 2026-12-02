@@ -1,8 +1,8 @@
-import { makeDemoContent } from "./demo-content.js";
-import { parseLegacyBoard } from "./legacy-board.js";
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=assistant-workspace-tools-20261202";
-import { assistantSchedule } from "./task-reminders.js?v=assistant-settings-task-expand-20261202";
+import { makeDemoContent } from "./demo-content.js?v=v1.0.0";
+import { parseLegacyBoard } from "./legacy-board.js?v=v1.0.0";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.0.0";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.0.0";
+import { assistantSchedule } from "./task-reminders.js?v=v1.0.0";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
 export const assignees = ["本人", "Hermes", "Codex", "Workbuddy", "其他／自定义"];
