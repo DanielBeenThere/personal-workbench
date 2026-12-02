@@ -19,6 +19,7 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
   let pending;
   let inFlight;
   let writing = false;
+  let assistantBatchOwner;
   let reading = false;
   let refreshing;
   let activeFlush;
@@ -198,6 +199,21 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
     }
   }
 
+  async function readForAssistant() {
+    const user = identity;
+    if (!user) throw new Error("请先登录工作台。");
+    if (hasChanges() || writing) await flush();
+    if (writing || conflict || hasChanges()) throw new Error("工作台改动尚未同步，请同步完成后再查询。");
+    const revision = state.revision;
+    const row = await data.load(user.id, await token());
+    if (identity !== user || revision !== state.revision || hasChanges()) {
+      throw new Error("工作台刚刚发生变化，请重新查询。");
+    }
+    if (!row || row.revision < remoteRevision) throw new Error("暂时无法取得 Supabase 上的工作台数据。");
+    if (row.revision > remoteRevision) apply(row, user);
+    return structuredClone(state);
+  }
+
   return {
     getStatus: () => status,
     getAccountId: () => identity?.id,
@@ -209,20 +225,7 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
       if (user !== identity) throw new Error("登录账号已变化。");
       return data.modelRequest(action, accessToken, init);
     },
-    async readForAssistant() {
-      const user = identity;
-      if (!user) throw new Error("请先登录工作台。");
-      if (hasChanges() || writing) await flush();
-      if (writing || conflict || hasChanges()) throw new Error("工作台改动尚未同步，请同步完成后再查询。");
-      const revision = state.revision;
-      const row = await data.load(user.id, await token());
-      if (identity !== user || revision !== state.revision || hasChanges()) {
-        throw new Error("工作台刚刚发生变化，请重新查询。");
-      }
-      if (!row || row.revision < remoteRevision) throw new Error("暂时无法取得 Supabase 上的工作台数据。");
-      if (row.revision > remoteRevision) apply(row, user);
-      return structuredClone(state);
-    },
+    readForAssistant,
     async saveDailyFocus(result, edit) {
       const user = identity;
       if (!user) return false;
@@ -257,8 +260,41 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
     },
     store: {
       get: () => structuredClone(state),
+      async commitBatch(edit) {
+        const user = identity;
+        await readForAssistant();
+        if (identity !== user || writing || hasChanges()) throw new Error("工作台已变化，请重新查询并确认。整批未修改。");
+        const draft = structuredClone(state);
+        edit(draft);
+        draft.revision += 1;
+        const revision = remoteRevision;
+        const writeId = crypto.randomUUID();
+        assistantBatchOwner = user;
+        writing = true;
+        try {
+          const accessToken = await token();
+          if (identity !== user) throw new Error("登录账号已变化。整批未修改。");
+          let row;
+          try {
+            row = await data.save(user.id, revision, draft, writeId, accessToken);
+          } catch {
+            row = await data.load(user.id, accessToken).catch(() => null);
+            if (row?.last_write_id !== writeId) throw new Error("无法确认云端是否提交。请重新查询后再决定是否重试。");
+          }
+          if (identity !== user) throw new Error("登录账号已变化。请重新查询本批操作结果。");
+          if (!row) throw new Error("其他设备已有更新。整批未修改，请重新查询。");
+          apply(row, user);
+        } finally {
+          if (assistantBatchOwner === user) {
+            assistantBatchOwner = null;
+            writing = false;
+            if (hasChanges()) void flush();
+          }
+        }
+      },
       update(edit) {
         if (!identity) throw new Error("请先登录工作台。");
+        if (assistantBatchOwner) throw new Error("正在提交小助手的批量操作，请稍后再修改。");
         const draft = structuredClone(state);
         const result = edit(draft);
         draft.revision += 1;

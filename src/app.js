@@ -1,7 +1,7 @@
-import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=assistant-settings-task-expand-20261202';
+import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=assistant-workspace-tools-20261202';
 import {dueReminders,markRemindersRead} from './task-reminders.js?v=assistant-settings-task-expand-20261202';
 import {searchWorkspace} from './workspace-search.js';
-import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead} from './settings.js?v=assistant-settings-task-expand-20261202';
+import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead} from './settings.js?v=assistant-workspace-tools-20261202';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.

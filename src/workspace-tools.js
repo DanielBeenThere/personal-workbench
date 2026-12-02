@@ -1,14 +1,39 @@
 import { updateAssistantMemory } from "./assistant-memory.js?v=assistant-settings-task-expand-20261202";
 import { reminderTime } from "./task-reminders.js?v=assistant-settings-task-expand-20261202";
+import { createApi } from "./domain.js?v=assistant-workspace-tools-20261202";
 
 const fields = {
   tasks: ["title", "description", "themeId", "parentId", "status", "due", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],
-  themes: ["name", "groupId", "status", "priority"],
+  themes: ["name", "groupId", "status", "priority", "due"],
   groups: ["name"],
   ideas: ["title", "body"],
 };
 
 const entities = Object.keys(fields);
+const queryFields = {
+  tasks: ["id", "title", "description", "themeId", "parentId", "status", "due", "remindAt", "assignee", "priority", "completedAt", "prerequisites", "guidanceSummary", "guidancePrompt", "progress"],
+  themes: ["id", ...fields.themes, "completedAt"],
+  groups: ["id", "name"],
+  ideas: ["id", "title", "body"],
+  completions: ["id", "itemId", "kind", "title", "at", "themeName", "parentId", "revokedAt"],
+};
+const relations = { themeId: "themes", parentId: "tasks", groupId: "groups" };
+const readKeys = ["entity", "id", "query", "nameOnly", "themeId", "parentId", "where", "orderBy", "select", "offset", "limit"];
+const comparison = {
+  eq: (a, b) => a === b, neq: (a, b) => a !== b,
+  lt: (a, b) => a != null && a < b, lte: (a, b) => a != null && a <= b,
+  gt: (a, b) => a != null && a > b, gte: (a, b) => a != null && a >= b,
+  contains: (a, b) => typeof a === "string" ? a.toLowerCase().includes(b.toLowerCase()) : Array.isArray(a) && a.includes(b),
+  in: (a, b) => b.includes(a),
+};
+const scalar = value => value === null || ["string", "number", "boolean"].includes(typeof value);
+const queryValue = (item, key) => {
+  if (key === "guidanceSummary") return item.guidance?.summary ?? null;
+  if (key === "guidancePrompt") return item.guidance?.prompt ?? null;
+  if (key === "progress") return item.updates?.map(update => update.body).join("\n") ?? null;
+  if (key === "priority") return Boolean(item.priority);
+  return item[key] === "" ? null : item[key] ?? null;
+};
 
 export const hasWorkspaceControl = text =>
   /WORKBENCH_ACTION|<\/?result\b|<[^<>\n]*\bDSML\b|"(?:requested_operations|tool_call_id)"\s*:|"(?:name|tool)"\s*:\s*"(?:read_workspace|change_workspace|assistant_memory)"\s*[,}]/i.test(text);
@@ -34,12 +59,49 @@ function similarName(left, right) {
   return distances[right.length] <= Math.floor(length / 5);
 }
 
-function read(state, { entity, query, id, offset, themeId, nameOnly }) {
-  if (entity === "tasks" && themeId && !exists(state.themes, themeId)) throw new Error("找不到这个主题，请先查询主题。");
-  const records = entity === "tasks" && themeId ? state.tasks.filter(task => task.themeId === themeId) : state[entity] || [];
+function read(state, args) {
+  const { entity, query, id, offset = 0, limit, themeId, parentId, nameOnly, where = [], orderBy = [], select } = args;
+  for (const key of Object.keys(args)) if (!readKeys.includes(key)) throw new Error(`不支持查询参数 ${key}。`);
+  if ((id !== undefined && (typeof id !== "string" || !id.trim())) || (query !== undefined && typeof query !== "string")
+    || (nameOnly !== undefined && typeof nameOnly !== "boolean")) throw new Error("查询 ID、关键词或精确名称的参数格式无效。");
+  const columns = queryFields[entity];
+  const checkField = field => { if (!columns.includes(field)) throw new Error(`不支持查询字段 ${field}。`); };
+  if (!Number.isSafeInteger(offset) || offset < 0 || (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1 || limit > 50))) {
+    throw new Error("分页范围无效。每页可返回 1 至 50 条。");
+  }
+  if ([where, orderBy].some(value => !Array.isArray(value)) || (select !== undefined && !Array.isArray(select))) {
+    throw new Error("筛选、排序和选择字段都必须使用列表。");
+  }
+  select?.forEach(checkField);
+  const filters = [...where];
+  for (const [field, value] of Object.entries({ themeId, parentId })) {
+    if (value !== undefined) filters.push({ field, op: "eq", value });
+  }
+  for (const condition of filters) {
+    const { field, op, value } = condition || {};
+    checkField(field);
+    if (!Object.hasOwn(comparison, op) || (op === "in" ? !Array.isArray(value) || !value.every(scalar)
+      : op === "contains" ? typeof value !== "string" : !scalar(value))
+      || (["lt", "lte", "gt", "gte"].includes(op) && typeof value !== "string" && typeof value !== "number")) {
+      throw new Error(`字段 ${field} 的筛选条件无效。`);
+    }
+    if (entity !== "completions" && relations[field] && Array.isArray(state[relations[field]]) && ["eq", "in"].includes(op)) {
+      const ids = op === "in" ? value : [value];
+      if (ids.some(key => key !== null && (typeof key !== "string" || !exists(state[relations[field]], key)))) {
+        throw new Error(`找不到 ${field} 指向的记录，请先按名称查询确认。`);
+      }
+    }
+  }
+  for (const rule of orderBy) {
+    checkField(rule?.field);
+    if (!["asc", "desc"].includes(rule.direction)) throw new Error("排序方向必须是 asc 或 desc。");
+  }
+  const records = (state[entity] || []).filter(item => filters.every(({ field, op, value }) => comparison[op](queryValue(item, field), value)));
+  const project = item => select ? Object.fromEntries([...new Set(["id", ...select])].map(key => [key, queryValue(item, key)])) : summary(item);
   if (id) {
     const item = records.find(entry => entry.id === id);
     if (!item) throw new Error("找不到该记录。");
+    if (select) return project(item);
     return { ...summary(item), description: item.description?.slice(0, 1000), body: item.body?.slice(0, 1000),
       prerequisites: item.prerequisites, updates: item.updates?.slice(-5).map(({ at, body }) => ({ at, body: body?.slice(0, 200) })),
       guidance: item.guidance ? { summary: item.guidance.summary?.slice(0, 250), prompt: item.guidance.prompt?.slice(0, 1500) } : undefined };
@@ -53,10 +115,21 @@ function read(state, { entity, query, id, offset, themeId, nameOnly }) {
   } else {
     matches = records.filter(item => !keyword || [label(item), item.body, item.description].some(value => value?.toLowerCase().includes(keyword)));
   }
-  const start = Number.isSafeInteger(offset) ? Math.max(0, offset) : 0;
-  const size = entity === "tasks" && themeId ? 24 : 12;
-  return { total: matches.length, offset: start, nextOffset: start + size < matches.length ? start + size : null,
-    records: matches.slice(start, start + size).map(summary) };
+  if (orderBy.length) matches.sort((left, right) => {
+    for (const { field, direction } of orderBy) {
+      const a = queryValue(left, field), b = queryValue(right, field);
+      if (a === b) continue;
+      if (a == null || b == null) return a == null ? 1 : -1;
+      const difference = typeof a === "string" && typeof b === "string" ? a.localeCompare(b, "zh-CN") : Number(a > b) - Number(a < b);
+      if (difference) return direction === "asc" ? difference : -difference;
+    }
+    return left.id.localeCompare(right.id);
+  });
+  const size = limit ?? (entity === "tasks" && themeId ? 24 : 12);
+  const nextOffset = offset + size < matches.length ? offset + size : null;
+  return { total: matches.length, offset, nextOffset, complete: offset === 0 && nextOffset === null,
+    applied: { where: filters, query: query ?? null, nameOnly: Boolean(nameOnly), orderBy },
+    records: matches.slice(offset, offset + size).map(project) };
 }
 
 function validatedFields(state, entity, input) {
@@ -90,8 +163,15 @@ export async function runWorkspaceTool(api, name, args, requestConfirmation) {
       return change.action === "remember" ? "已保存到长期记忆。" : "已移除长期记忆。";
     });
   }
-  const { entity, action, id } = args || {};
+  const { entity, action } = args || {};
   if (name === "read_workspace" && [...entities, "completions"].includes(entity)) return read(state, args);
+  if (name === "change_workspace" && action === "batch") return batch(api, api.assistantBatchSnapshot(), args.operations, requestConfirmation);
+  if (name === "change_workspace" && action === "copy") return change(api, state, name, copyTask(state, args), requestConfirmation);
+  return change(api, state, name, args, requestConfirmation);
+}
+
+function change(api, state, name, args, requestConfirmation) {
+  const { entity, action, id } = args || {};
   if (name !== "change_workspace" || !entities.includes(entity) || !["create", "update", "delete", "convert_to_idea"].includes(action)) {
     throw new Error("不支持该工作台操作。");
   }
@@ -109,9 +189,9 @@ export async function runWorkspaceTool(api, name, args, requestConfirmation) {
     });
   }
   if (action === "delete") {
-    return requestConfirmation(`删除「${label(previous)}」？`, async () => {
+    return requestConfirmation(`删除「${label(previous)}」？`, () => {
       if (!exists(api.store.get()[entity], id)) throw new Error("该记录已不存在。");
-      if (api[entity]?.remove) await api[entity].remove(id);
+      if (api[entity]?.remove) api[entity].remove(id);
       else api.store.update(data => {
         data[entity] = data[entity].filter(item => item.id !== id);
         if (entity === "groups") for (const theme of data.themes) if (theme.groupId === id) theme.groupId = null;
@@ -135,12 +215,12 @@ export async function runWorkspaceTool(api, name, args, requestConfirmation) {
       ...(guidancePrompt !== undefined && { prompt: guidancePrompt }) };
   }
   if (api[entity]?.save) {
-    const result = await api[entity].save(item);
+    const result = api[entity].save(item);
     if (result.code === "CONFIRM_REQUIRED") {
       const children = result.affected.map(label).join("、");
-      return requestConfirmation(`完成「${label(item)}」？${children ? "以下未完成任务将重新归属：" + children : ""}`, async () => {
+      return requestConfirmation(`完成「${label(item)}」？${children ? "以下未完成任务将重新归属：" + children : ""}`, () => {
         if (item.id && !exists(api.store.get()[entity], item.id)) throw new Error("该记录已不存在。");
-        const confirmed = await api[entity].save(item, { confirm: true });
+        const confirmed = api[entity].save(item, { confirm: true });
         if (!confirmed.ok) throw new Error("保存失败。");
         return "已标记完成。";
       });
@@ -157,4 +237,73 @@ export async function runWorkspaceTool(api, name, args, requestConfirmation) {
     else Object.assign(data[entity].find(entry => entry.id === id), item);
   });
   return { ok: true, record: summary(item) };
+}
+
+function copyTask(state, { entity, id, fields: overrides }) {
+  if (entity !== "tasks") throw new Error("复制操作只支持任务。");
+  const source = state.tasks.find(task => task.id === id);
+  if (!source) throw new Error("找不到源任务，请先查询。");
+  const fields = Object.fromEntries(["title", "description", "themeId", "parentId", "due", "assignee", "priority"]
+    .filter(field => source[field] !== undefined).map(field => [field, source[field]]));
+  if (source.guidance?.summary) fields.guidanceSummary = source.guidance.summary;
+  if (source.guidance?.prompt) fields.guidancePrompt = source.guidance.prompt;
+  if (overrides?.parentId && overrides.themeId === undefined) {
+    fields.themeId = state.tasks.find(task => task.id === overrides.parentId)?.themeId ?? null;
+  }
+  return { entity, action: "create", fields: { ...fields, ...overrides } };
+}
+
+function batch(api, snapshot, operations, requestConfirmation) {
+  if (!Array.isArray(operations) || operations.length < 1 || operations.length > 50) {
+    throw new Error("每批必须包含 1 至 50 个操作。");
+  }
+  const draft = structuredClone(snapshot);
+  const draftApi = createApi({ storage: null, store: { get: () => structuredClone(draft), update: edit => edit(draft) } });
+  const descriptions = [];
+  const references = new Map();
+  const resolve = value => {
+    if (typeof value !== "string" || !value.startsWith("@")) return value;
+    if (!references.has(value.slice(1))) throw new Error(`找不到前面操作的引用 ${value}。`);
+    return references.get(value.slice(1));
+  };
+  let confirm = false;
+  const results = operations.map((operation, index) => {
+    try {
+      const before = draftApi.store.get();
+      if (!operation || !entities.includes(operation.entity)) throw new Error("不支持该记录类型。");
+      const { ref } = operation;
+      if (ref !== undefined && (!["create", "copy"].includes(operation.action) || !/^[a-zA-Z][\w-]{0,31}$/.test(ref) || references.has(ref))) {
+        throw new Error("新增或复制的引用名须唯一，并以英文字母开头。");
+      }
+      const resolved = { ...operation, id: resolve(operation.id) };
+      if (resolved.fields && typeof resolved.fields === "object" && !Array.isArray(resolved.fields)) {
+        resolved.fields = Object.fromEntries(Object.entries(resolved.fields).map(([key, value]) => [
+          key, key.endsWith("Id") ? resolve(value) : key === "prerequisites" && Array.isArray(value) ? value.map(resolve) : value,
+        ]));
+      }
+      const command = operation.action === "copy" ? copyTask(before, resolved) : resolved;
+      const result = change(draftApi, before, "change_workspace", command, (description, perform) => {
+        confirm = true;
+        const target = before[operation.entity].find(item => item.id === resolved.id);
+        const parent = target?.parentId && before.tasks.find(task => task.id === target.parentId);
+        const context = [parent && `上级「${parent.title}」`, target?.due && `截止 ${target.due}`].filter(Boolean).join("，");
+        descriptions.push(description + (context ? `（${context}）` : ""));
+        return { ok: true, message: perform() };
+      });
+      if (ref) references.set(ref, result.record.id);
+      if (result.record) {
+        const parent = before.tasks.find(task => task.id === result.record.parentId);
+        const verb = { copy: "复制", create: "新增", update: "修改" }[operation.action];
+        descriptions.push(`${verb}「${label(result.record)}」${parent ? `（上级「${parent.title}」）` : ""}`);
+      }
+      return { action: operation.action, entity: operation.entity, ...result };
+    } catch (error) {
+      throw new Error(`第 ${index + 1} 项无法执行：${error.message} 整批未修改。`);
+    }
+  });
+  const commit = async () => {
+    await api.commitAssistantBatch(snapshot, draft);
+    return { ok: true, committed: true, results };
+  };
+  return confirm ? requestConfirmation(`确认执行以下 ${operations.length} 项操作？\n${descriptions.map(line => "• " + line).join("\n")}`, commit) : commit();
 }

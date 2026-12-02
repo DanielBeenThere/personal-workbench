@@ -1,8 +1,8 @@
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=assistant-settings-task-expand-20261202';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=assistant-workspace-tools-20261202';
 import {createDemoAuth,demoCredentials} from './integrations.js';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=assistant-settings-task-expand-20261202';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=assistant-workspace-tools-20261202';
 import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js';
-import {runWorkspaceTool} from './workspace-tools.js?v=assistant-settings-task-expand-20261202';
+import {runWorkspaceTool} from './workspace-tools.js?v=assistant-workspace-tools-20261202';
 import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=assistant-settings-task-expand-20261202';
 import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=assistant-settings-task-expand-20261202';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
@@ -539,7 +539,8 @@ export async function settingsAction(action,h,event) {
    render();
    try{
     const confirm=action==='assistant-confirm'&&state().session&&assistantOwner===change.owner;
-    const result=confirm?{ok:true,message:await change.perform()}:{ok:false,canceled:true};
+    const performed=confirm?await change.perform():null;
+    const result=confirm?(typeof performed==='object'?performed:{ok:true,message:performed}):{ok:false,canceled:true};
     change.resolve(result);
    }catch(error){
     change.resolve({ok:false,error:error.message});
@@ -596,7 +597,7 @@ async function sendChat(h,text) {
      chat.pendingChange={description,perform,owner,resolve};
      if(ui.chat===chat)render();
     }));
-    if(result?.ok!==false&&name!=='read_workspace')await cloudWorkspace?.readForAssistant();
+    if(result?.ok!==false&&!result?.committed&&name!=='read_workspace')await cloudWorkspace?.readForAssistant();
     return result;
    },
   });

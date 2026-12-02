@@ -1,7 +1,7 @@
 import { makeDemoContent } from "./demo-content.js";
 import { parseLegacyBoard } from "./legacy-board.js";
 import { createRemoteAdapters } from "../domain/remote-adapters.mjs";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=daily-focus-20261202";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=assistant-workspace-tools-20261202";
 import { assistantSchedule } from "./task-reminders.js?v=assistant-settings-task-expand-20261202";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
@@ -156,7 +156,7 @@ function removeTask(state, id) {
   state.tasks = state.tasks.filter((item) => item.id !== id);
   for (const task of state.tasks) {
     if (task.parentId === id) task.parentId = null;
-    task.prerequisites = (task.prerequisites || []).filter((key) => key !== id);
+    if (task.prerequisites?.includes(id)) task.prerequisites = task.prerequisites.filter(key => key !== id);
   }
   revokeCompletion(state, id);
   if (removed?.parentId) synchronizeParent(state, removed.parentId);
@@ -399,6 +399,16 @@ function validateBackup(data) {
 export function createApi({ storage = globalThis.localStorage, key = storageKey, store = createStore(storage, key) } = {}) {
   const snapshot = () => withTaskStatuses(store.get());
   return {
+    assistantBatchSnapshot: () => store.get(),
+    commitAssistantBatch(expected, draft) {
+      const edit = current => {
+        if (!current.session || current.account.email !== expected.account.email || current.revision !== expected.revision) {
+          throw new Error("工作台已变化，请重新查询并确认。整批未修改。");
+        }
+        for (const key of ["groups", "themes", "tasks", "ideas", "completions"]) current[key] = draft[key];
+      };
+      return store.commitBatch ? store.commitBatch(edit) : store.update(edit);
+    },
     store: {
       ...store,
       get: snapshot,
