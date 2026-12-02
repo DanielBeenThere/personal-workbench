@@ -1,17 +1,18 @@
-import { agentPermissions, connectPreviewAgent, previewConnections, previewOperationPage, runPreviewAgent, updatePreviewConnection } from "./agent-preview.js?v=v1.1.0";
-import { cloudWorkspace } from "./domain.js?v=v1.1.0";
-import { supabaseUrl } from "./cloud-config.js?v=v1.1.0";
+import { agentPermissions, connectPreviewAgent, previewConnections, previewOperationPage, runPreviewAgent, updatePreviewConnection } from "./agent-preview.js?v=v1.2.0";
+import { cloudWorkspace } from "./domain.js?v=v1.2.0";
+import { supabaseUrl } from "./cloud-config.js?v=v1.2.0";
 
 const clientName = new URLSearchParams(globalThis.location?.search).get("testAgent");
 const authorizationId = new URLSearchParams(globalThis.location?.search).get("authorization_id");
 export const agentPreviewSection = cloudWorkspace ? (authorizationId?"agent-consent":"") : (clientName?"agent-client":"");
 const groupKeys = agentPermissions.map(([id]) => id);
 const toolChoices = [
-  ["today","查看今日重点"], ["read_workspace","查工作台"], ["list","查看待领任务"],
+  ["today","查看今日重点"], ["set_today","发布今日重点"], ["read_workspace","查工作台"], ["list","查看待领任务"],
   ["claim","领取任务"], ["progress","追加进展"], ["finish","提交执行回执"], ["release","释放领取"],
   ["assign","分配任务"], ["change_workspace","编辑工作台"], ["memory","查看长期记忆"], ["assistant_memory","更新长期记忆"],
 ];
 const toolExamples = {
+ set_today:{taskIds:["任务 ID"]},
  read_workspace:{entity:"tasks",limit:6},
  claim:{taskId:"任务 ID",version:1},
  progress:{taskId:"任务 ID",progress:"进展正文"},

@@ -1,15 +1,15 @@
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.1.0';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.1.0';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.1.0';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.1.0';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.1.0';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.1.0';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.1.0';
-import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.1.0';
-import {assignmentLabel} from './agent-preview.js?v=v1.1.0';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.2.0';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.2.0';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.2.0';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.2.0';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.2.0';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.2.0';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.2.0';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.2.0';
+import {assignmentLabel} from './agent-preview.js?v=v1.2.0';
 export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
 export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
-import {releaseLog,releases} from './releases.js?v=v1.1.0';
+import {releaseLog,releases} from './releases.js?v=v1.2.0';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -19,7 +19,8 @@ const model=createLocalModel(cloudWorkspace?.modelRequest,{
   const latest=settings.dailyFocus?.at(-1);
   return [
    '以下是工作台保存的定时任务设置。默认启用，用户可在设置中编辑，无需通过对话启用。',
-   '每日重点：'+(schedule.dailyMinutes===null?'已关闭。':'每天北京时间 '+schedule.time+'。'+dailyFocusGuidance),
+   '小助手每日重点简报：'+(schedule.dailyMinutes===null?'已关闭。':'每天北京时间 '+schedule.time+'。'+dailyFocusGuidance),
+   '每日重点任务启用时会更新「今日重点」并发送简报。已授权的外部 Agent 也能发布，页面以最近一次成功发布的清单为准。',
    '到期提醒：'+(schedule.days.length?schedule.days.map(day=>day==='month'?'1个月前':day===0?'当天':day+'天前').join('、')+'。':'已关闭。'),
    '每日重点和到期提醒都由网页在账号登录且应用运行时处理，出现在工作台和小助手对话中。应用关闭时没有后台推送。',
    '最近一次每日重点记录：'+(latest?.slot?latest.slot+'（北京时间）':'当前账号尚未生成记录。尚未生成不代表未启用。'),
@@ -155,7 +156,7 @@ export function settingsView(h) {
  ${custom?button('恢复默认','assistant-reset'):'<p class="muted">选择「自定义」后可编辑。</p>'}</details>
  <details data-assistant-details="schedule" ${draft.open.schedule?'open':''}><summary>默认提醒与每日重点</summary>
  ${area('','schedule',draft.schedule,'rows="4" aria-label="默认提醒与每日重点"')}
- <p class="muted">每日重点用北京时间，例如 07:00。到期提醒用顿号分隔，例如 7天前、当天。也可以把任一项设为「关闭」。</p></details>
+ <p class="muted">每日重点用北京时间，运行时会更新今日重点清单。关闭后，其他已授权的 Agent 仍可更新。到期提醒用顿号分隔，例如 7天前、当天。</p></details>
  <details data-assistant-details="memory" ${draft.open.memory?'open':''}><summary>长期记忆</summary>
  ${area('','memory',draft.memory,'rows="6" maxlength="8000" aria-label="长期记忆"')}
  ${button('下载 memory.md','memory-export')}

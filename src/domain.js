@@ -1,8 +1,7 @@
-import { makeDemoContent } from "./demo-content.js?v=v1.1.0";
-import { parseLegacyBoard } from "./legacy-board.js?v=v1.1.0";
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.1.0";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.1.0";
-import { assistantSchedule } from "./task-reminders.js?v=v1.1.0";
+import { makeDemoContent } from "./demo-content.js?v=v1.2.0";
+import { parseLegacyBoard } from "./legacy-board.js?v=v1.2.0";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.2.0";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.2.0";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
 export const assignees = ["本人", "Hermes", "Codex", "Workbuddy", "其他／自定义"];
@@ -354,17 +353,29 @@ export function dailyFocusCandidates(state, day=dailyFocusSlot()) {
     b.dependencies-a.dependencies||b.foundation-a.foundation||b.lead-a.lead||a.task.id.localeCompare(b.task.id)).slice(0,5);
 }
 
-function recommend(state) {
-  const today=state.settings.dailyFocus?.at(-1);
-  const ranked=dailyFocusCandidates(state).map(({task})=>task);
-  if(today?.slot!==dailyFocusSlot(Date.now(),assistantSchedule(state.settings).dailyMinutes))return ranked;
+function todayFocus(state) {
   const active=new Map(state.tasks.filter(task=>task.status!==done).map(task=>[task.id,task]));
-  return today.ids.map(id=>active.get(id)).filter(Boolean);
+  return (state.settings.todayFocusIds || []).map(id=>active.get(id)).filter(Boolean);
+}
+
+export function applyTodayFocus(state, taskIds) {
+  if (!Array.isArray(taskIds) || taskIds.some(id => typeof id !== "string" || !id.trim())) {
+    throw new Error("请提供按展示顺序排列的任务 ID 列表。");
+  }
+  if (new Set(taskIds).size !== taskIds.length) throw new Error("今日重点不能包含重复任务。");
+  const active=new Set(state.tasks.filter(task=>task.status!==done).map(task=>task.id));
+  if (taskIds.some(id=>!active.has(id))) throw new Error("今日重点只能包含当前账号内仍未完成的任务。");
+  const saved=state.settings.todayFocusIds;
+  if (saved?.length===taskIds.length&&saved.every((id,index)=>id===taskIds[index])) return false;
+  state.settings.todayFocusIds=[...taskIds];
+  return true;
 }
 
 export function applyDailyFocus(state, result) {
   const history=state.settings.dailyFocus||[];
   if(history.at(-1)?.slot>=result.slot)return false;
+  const active=new Set(state.tasks.filter(task=>task.status!==done).map(task=>task.id));
+  applyTodayFocus(state,result.ids.filter(id=>active.has(id)));
   state.settings.dailyFocus=[...history,result];
   return true;
 }
@@ -427,7 +438,7 @@ export function createApi({ storage = globalThis.localStorage, key = storageKey,
           return idea;
         });
       },
-      recommend: () => recommend(snapshot()),
+      today: () => todayFocus(snapshot()),
     },
     themes: {
       save: (theme, options) => saveTheme(store, theme, options),

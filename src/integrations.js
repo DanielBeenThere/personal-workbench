@@ -1,4 +1,4 @@
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.1.0";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.2.0";
 
 export { createRemoteAdapters };
 
@@ -206,7 +206,7 @@ export function createDemoModel(api) {
     async send({ text, assistant } = {}) {
       const content = clean(text);
       if (!content) throw new Error("请输入消息");
-      const task = api.tasks.recommend()[0];
+      const task = api.tasks.today()[0];
       const name = clean(assistant?.userName) || api.store.get().account.displayName;
       const salutation = name ? `${name}，` : "";
       const reply = task

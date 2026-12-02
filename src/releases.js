@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  { version: "v1.2.0", date: "2026-12-02", bump: "minor", changes: ["今日重点可由小助手定时任务或已授权的外部 Agent 发布，以最近一次发布为准。", "外部 Agent 可以按指定数量和顺序发布未完成任务，页面不再自动补齐。"] },
   { version: "v1.1.0", date: "2026-12-02", bump: "minor", changes: ["新增 Agent 接入，可授权 Hermes 查询工作台、领取、派单并提交回执。", "领取和回执写入原有任务进展，Agent 操作记录按屏加载。"] },
   {"version":"v1.0.0","date":"2026-12-02","bump":"baseline","changes":["设置页新增应用版本号和更新日志，保留早期版本的更新记录。"]},
   {"version":"app-2026.12.02-助手工具","date":"2026-12-02","legacy":true,"changes":["小助手支持按父任务和组合条件查询，并可一次确认后批量执行。"]},
@@ -22,3 +23,4 @@ export function releaseLog(entries) {
   const at = before => positions.get(before) ?? [];
   return [...entries.flatMap(entry => [...at(entry.version), entry]), ...at(null)];
 }
+

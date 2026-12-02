@@ -1,9 +1,9 @@
-import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=v1.1.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.1.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.1.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.1.0';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.1.0';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.1.0';
+import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=v1.2.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.2.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.2.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.2.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.2.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.2.0';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.
@@ -93,8 +93,8 @@ function taskItem(task,{card=false,kind='',pastDue=false,tree=false}={}) {
   </div>`:''}</div>`;
 }
 function today() {
-  const list=api.tasks.recommend();
-  return `${toolbar('今日重点')}<section class="today-list"><p>今天可以优先推进的事项</p>${list.map(task=>taskItem(task,{card:true})).join('')||empty('暂无推荐任务。')}</section>`;
+  const list=api.tasks.today();
+  return `${toolbar('今日重点')}<section class="today-list">${list.length?'<p>今天可以优先推进的事项</p>':''}${list.map(task=>taskItem(task,{card:true})).join('')||empty('当前没有今日重点任务。')}</section>`;
 }
 
 const deadlineWeekday = new Intl.DateTimeFormat('zh-CN',{weekday:'short',timeZone:'UTC'});

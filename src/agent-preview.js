@@ -1,10 +1,11 @@
-import { createLocalAgent } from "./integrations.js?v=v1.1.0";
-import { runWorkspaceTool } from "./workspace-tools.js?v=v1.1.0";
-import { memoryMarkdown } from "./assistant-memory.js?v=v1.1.0";
+import { createLocalAgent } from "./integrations.js?v=v1.2.0";
+import { runWorkspaceTool } from "./workspace-tools.js?v=v1.2.0";
+import { memoryMarkdown } from "./assistant-memory.js?v=v1.2.0";
+import { applyTodayFocus } from "./domain.js?v=v1.2.0";
 
 export const agentPermissions = [
   ["read", "读取工作台", "筛选和查看分组、主题、任务、灵感、今日重点与完成记录。"],
-  ["edit", "新建与编辑", "创建、修改、复制与批量维护记录，包括重点、期限、前置任务和指导。"],
+  ["edit", "新建与编辑", "维护任务、主题、分组与灵感，更新重点、期限和指导，并发布今日重点清单。"],
   ["execute", "领取与写回执", "查看待领任务、接手、释放、追加进展和提交回执。"],
   ["assign", "分配任务", "通过「交给谁来做」为新任务或已有任务设置执行人。"],
   ["remove", "删除与归入灵感池", "删除可管理的记录，或将任务归入灵感池。"],
@@ -88,7 +89,15 @@ export async function runPreviewAgent(api, id, tool, input = {}) {
   if (tool === "read_workspace" || tool === "today") {
     allow("read");
     if (tool === "read_workspace") return runWorkspaceTool(api, tool, input);
-    return api.tasks.recommend().map(({id, title, status, due}) => ({id, title, status, due}));
+    return api.tasks.today().map(({id, title, status, due}) => ({id, title, status, due}));
+  }
+  if (tool === "set_today") {
+    allow("edit");
+    return api.store.update(draft => {
+      const updated=applyTodayFocus(draft,input.taskIds);
+      if (updated) record(draft,agent,"更新今日重点",{title:input.taskIds.length?`${input.taskIds.length} 项任务`:"清空清单"});
+      return {ok:true,updated,taskIds:input.taskIds};
+    });
   }
   const task = state.tasks.find(item => item.id === input.taskId);
   const execution = createLocalAgent(api.store, {
