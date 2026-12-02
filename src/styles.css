@@ -161,6 +161,10 @@ small{font-size:12px;color:var(--sub)}
 img.avatar{border-color:var(--portrait-border);background:var(--portrait-background)}
 .account-avatar{display:inline-grid;place-items:center;color:var(--accent);font-size:17px;font-weight:700}
 .today-list,.deadline-list,.history,.settings-stack,.ideas-list,.group-list,.settings-form,.idea-editor{margin:0 auto;padding:var(--pad);max-width:670px}
+.settings-form[data-form=assistant] summary{cursor:pointer;padding:8px 0}
+.settings-form[data-form=assistant] details .field>span:empty{display:none}
+.settings-form[data-form=assistant] details textarea{resize:vertical}
+.settings-form[data-form=assistant] .button-row{margin-top:8px}
 .today-list>p{color:var(--sub);margin-bottom:12px}.today-list .task-card{margin-bottom:11px}
 .task-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--card);min-width:0}
 :is(.task-card,.topic-tile).priority,.check.checked:has(>input[name=priority]){background:var(--priority)}
@@ -173,10 +177,12 @@ img.avatar{border-color:var(--portrait-border);background:var(--portrait-backgro
 .deadline-year{display:flex;align-items:center;gap:10px;margin:0 0 8px;color:var(--sub);font-size:13px}
 .deadline-year::after{content:'';flex:1;border-top:1px solid var(--line)}
 .deadline-day{margin-bottom:16px}.deadline-day>h3{display:flex;align-items:baseline;gap:9px;margin-bottom:8px;font-size:17px}
-.deadline-day>h3 small{color:var(--sub);font-size:12px;font-weight:400}.deadline-day>.task-card+.task-card{margin-top:7px}
+.deadline-day>h3 small{color:var(--sub);font-size:12px;font-weight:400}.deadline-day>:is(.task-card,.task-family)+:is(.task-card,.task-family){margin-top:7px}
 .waiting{color:var(--waiting)}.overdue{color:var(--overdue)}
-.disclosure.button{width:19px;height:22px;min-height:22px;border:none;background:none;margin-right:2px}
-.disclosure.expanded .chevron,.topic-selected .chevron{transform:rotate(45deg)}
+.task-disclosure.button{justify-content:flex-start;gap:5px;min-height:28px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.task-disclosure .chevron,.task-disclosure .star{flex:none}
+.task-disclosure .task-title{min-width:0}
+.task-disclosure.expanded .chevron,.topic-selected .chevron{transform:rotate(45deg)}
 .theme-layout{padding:var(--pad)}
 .theme-layout .task-tree,.theme-layout.show-tree .theme-list{display:none}
 .theme-layout.show-tree .task-tree{display:block}

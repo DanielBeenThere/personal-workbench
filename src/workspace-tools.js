@@ -1,5 +1,5 @@
-import { updateAssistantMemory } from "./assistant-memory.js";
-import { reminderTime } from "./task-reminders.js";
+import { updateAssistantMemory } from "./assistant-memory.js?v=assistant-settings-task-expand-20261202";
+import { reminderTime } from "./task-reminders.js?v=assistant-settings-task-expand-20261202";
 
 const fields = {
   tasks: ["title", "description", "themeId", "parentId", "status", "due", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],
@@ -77,7 +77,19 @@ function validatedFields(state, entity, input) {
 export async function runWorkspaceTool(api, name, args, requestConfirmation) {
   const state = api.store.get();
   if (!state.session) throw new Error("请先登录。");
-  if (name === "assistant_memory") return updateAssistantMemory(api, args || {});
+  if (name === "assistant_memory") {
+    const change = args || {};
+    if (change.action === "used") return updateAssistantMemory(api, change);
+    if (!["remember", "forget"].includes(change.action)) throw new Error("记忆操作无效。");
+    const description = change.action === "remember"
+      ? `保存到长期记忆？\n${change.topic}：${change.preference}`
+      : `从长期记忆删除「${change.topic}」？`;
+    return requestConfirmation(description, () => {
+      if (api.store.get().account.email !== state.account.email) throw new Error("当前账号已变化。");
+      updateAssistantMemory(api, change);
+      return change.action === "remember" ? "已保存到长期记忆。" : "已移除长期记忆。";
+    });
+  }
   const { entity, action, id } = args || {};
   if (name === "read_workspace" && [...entities, "completions"].includes(entity)) return read(state, args);
   if (name !== "change_workspace" || !entities.includes(entity) || !["create", "update", "delete", "convert_to_idea"].includes(action)) {

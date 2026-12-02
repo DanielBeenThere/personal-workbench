@@ -1,7 +1,7 @@
-import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=daily-focus-20261202';
-import {dueReminders,markRemindersRead} from './task-reminders.js';
+import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=assistant-settings-task-expand-20261202';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=assistant-settings-task-expand-20261202';
 import {searchWorkspace} from './workspace-search.js';
-import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead} from './settings.js?v=daily-focus-20261202';
+import {authView, settingsView, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead} from './settings.js?v=assistant-settings-task-expand-20261202';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.
@@ -61,22 +61,34 @@ function sidebar() {
   </aside>`;
 }
 
-function taskItem(task,{card=false,kind='',pastDue=false}={}) {
+function taskItem(task,{card=false,kind='',pastDue=false,tree=false}={}) {
   const isTheme=kind==='theme';
-  const children=isTheme||task.parentId?[]:state().tasks.filter(item=>item.parentId===task.id);
+  const root=!isTheme&&!task.parentId;
+  const children=root?state().tasks.filter(item=>item.parentId===task.id):[];
+  const openChildren=children.filter(item=>item.status!=='已完成');
+  const expandable=root&&(tree||openChildren.length>0);
+  const expanded=expandable&&ui.expanded.has(task.id);
   const progress=children.length?Math.round(100*children.filter(item=>item.status==='已完成').length/children.length):null;
   const status=task.status==='等待中'?'waiting':task.status==='逾期'?'overdue':'';
   const kindLabel=isTheme?'战略主题':task.parentId?'二级任务':kind==='root'?'一级任务':'';
   const due=task.due?(pastDue?`<span class="overdue">${esc(task.due)}</span>`:esc(task.due)):'';
   const details=`<p>${kindLabel?kindLabel+' · ':''}<span class="${status}">${esc(task.status)}</span>${progress===null?'':' · 完成进度 '+progress+'%'}${due?' · '+due:''}</p>`;
   const summary=String(task.guidance?.summary??'').trim();
-  return `<article class="task-card ${task.priority?'priority':''} ${card?'today-card':''}">
-   <div class="task-copy"><h3>${!task.parentId&&!card?button(icon('chevron'),'expand',`icon-button disclosure ${ui.expanded.has(task.id)?'expanded':''}`,`data-id="${esc(task.id)}" aria-expanded="${ui.expanded.has(task.id)}" aria-label="展开或折叠任务"`):''}${task.priority?icon('star'):''}${esc(isTheme?task.name:task.title)}</h3>
+  const title=`${task.priority?icon('star'):''}<span class="task-title">${esc(isTheme?task.name:task.title)}</span>`;
+  const heading=expandable?button(icon('chevron')+title,'expand',`task-disclosure ${expanded?'expanded':''}`,
+    `data-id="${esc(task.id)}" aria-expanded="${expanded}"`):title;
+  const row=`<article class="task-card ${task.priority?'priority':''} ${card?'today-card':''}">
+   <div class="task-copy"><h3>${heading}</h3>
    ${details}
    ${summary?`<p class="task-guidance-title">${esc(summary)}</p>`:''}
    </div>
    ${button(isTheme?'查看主题':card?'查看任务':'编辑',isTheme?'edit-theme':'edit-task',task.priority?'soft':'',`data-id="${esc(task.id)}"`)}
   </article>`;
+  if(!expandable)return row;
+  return `<div class="task-family ${tree?'tree-family':''}">${row}${expanded?`<div class="tree-children">
+    ${sorted(openChildren).map(item=>taskItem(item,{card})).join('')}
+    ${tree?button('新增二级任务','new-task','',`data-parent="${esc(task.id)}"`):''}
+  </div>`:''}</div>`;
 }
 function today() {
   const list=api.tasks.recommend();
@@ -118,7 +130,7 @@ function taskTree() {
   const theme=state().themes.find(item=>item.id===ui.themeId);
   const tasks=state().tasks.filter(item=>(item.themeId||null)===ui.themeId&&item.status!=='已完成');
   return `<section class="task-tree card ${theme?'linked-task-tree':''}"><header><h2>${esc(theme?.name||'未归类项目')}</h2><small>主题内任务</small>${button('新增一级任务','new-task','soft')}</header>
-  ${sorted(tasks.filter(task=>!task.parentId)).map(task=>`<section class="tree-family">${taskItem(task)}${ui.expanded.has(task.id)?`<div class="tree-children">${sorted(tasks.filter(item=>item.parentId===task.id)).map(item=>taskItem(item)).join('')}${button('新增二级任务','new-task','',`data-parent="${esc(task.id)}"`)}</div>`:''}</section>`).join('')||empty('这个主题还没有任务。')}${button(completedPageLabel,'navigate','mobile-only','data-value="done"')}</section>`;
+  ${sorted(tasks.filter(task=>!task.parentId)).map(task=>taskItem(task,{tree:true})).join('')||empty('这个主题还没有任务。')}${button(completedPageLabel,'navigate','mobile-only','data-value="done"')}</section>`;
 }
 
 function themes() {
@@ -687,7 +699,12 @@ app.addEventListener('click',async event=>{
    return;
   }
   if(action==='open-theme'){openTheme(id);return;}
-  if(action==='expand'){ui.expanded.has(id)?ui.expanded.delete(id):ui.expanded.add(id);render();return;}
+  if(action==='expand'){
+   ui.expanded.has(id)?ui.expanded.delete(id):ui.expanded.add(id);
+   render();
+   app.querySelector(`[data-action="expand"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+   return;
+  }
   if(action==='edit-task'){openTask(id);return;}
   if(action==='new-task'){openTask(null,parent||null);return;}
   if(action==='open-options'){showOptions(target);return;}
@@ -760,6 +777,7 @@ app.addEventListener('change',async event=>{
  if(input.matches('[data-onchange]'))settingsAction(input.dataset.onchange,helpers,event).catch(error=>notify(error.message));
 });
 app.addEventListener('input',event=>{
+ if(event.target.form?.dataset.form==='assistant')syncAssistant(ui);
  if(event.target.matches('.workspace-search-input')){
   ui.workspaceQuery=event.target.value;
   app.querySelector('.workspace-search-results').innerHTML=workspaceResults(state());
@@ -770,6 +788,9 @@ app.addEventListener('input',event=>{
   app.querySelector('.chat-search-results').innerHTML=searchResults(helpers,ui.chat.searchQuery);
  }
 });
+app.addEventListener('toggle',event=>{
+ if(event.target.isConnected&&event.target.matches('[data-assistant-details]'))syncAssistant(ui);
+},true);
 app.addEventListener('scroll',event=>{
  const target=event.target;
  if(target.matches?.('.chat:not([inert]) .chat-scroll[data-has-older]')&&target.scrollTop<=4&&target.scrollHeight>target.clientHeight){

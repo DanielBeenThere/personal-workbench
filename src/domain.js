@@ -2,6 +2,7 @@ import { makeDemoContent } from "./demo-content.js";
 import { parseLegacyBoard } from "./legacy-board.js";
 import { createRemoteAdapters } from "../domain/remote-adapters.mjs";
 import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=daily-focus-20261202";
+import { assistantSchedule } from "./task-reminders.js?v=assistant-settings-task-expand-20261202";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
 export const assignees = ["本人", "Hermes", "Codex", "Workbuddy", "其他／自定义"];
@@ -300,11 +301,11 @@ function saveTheme(store, input, { confirm = false } = {}) {
   });
 }
 
-export const dailyFocusGuidance = "每天北京时间早上 7 点执行今日重点。到点未打开工作台时，下次登录或恢复会话后只补最近一次。优先考虑逾期和临期，其次是重点、前置和基础性任务，再考虑需要提前启动的事项。最多推荐 5 项，并简明说明理由和本人、AI Agent 或外部资源可以怎样推进。";
+export const dailyFocusGuidance = "到点未打开工作台时，下次登录或恢复会话后只补最近一次。优先考虑逾期和临期，其次是重点、前置和基础性任务，再考虑需要提前启动的事项。最多推荐 5 项，并简明说明理由和本人、AI Agent 或外部资源可以怎样推进。";
 
-export function dailyFocusSlot(now=Date.now()) {
-  // Beijing's 07:00 cutoff is 23:00 UTC on the preceding calendar date.
-  return new Date(now + 60 * 60 * 1000).toISOString().slice(0,10);
+export function dailyFocusSlot(now=Date.now(), minutes=7*60) {
+  if(minutes===null)return null;
+  return new Date(now + (8*60-minutes)*60000).toISOString().slice(0,10);
 }
 
 export function dailyFocusCandidates(state, day=dailyFocusSlot()) {
@@ -356,7 +357,7 @@ export function dailyFocusCandidates(state, day=dailyFocusSlot()) {
 function recommend(state) {
   const today=state.settings.dailyFocus?.at(-1);
   const ranked=dailyFocusCandidates(state).map(({task})=>task);
-  if(today?.slot!==dailyFocusSlot())return ranked;
+  if(today?.slot!==dailyFocusSlot(Date.now(),assistantSchedule(state.settings).dailyMinutes))return ranked;
   const active=new Map(state.tasks.filter(task=>task.status!==done).map(task=>[task.id,task]));
   return today.ids.map(id=>active.get(id)).filter(Boolean);
 }

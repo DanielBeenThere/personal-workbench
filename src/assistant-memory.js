@@ -4,7 +4,26 @@ const heading = "# 小助手长期记忆";
 
 export function memoryMarkdown(settings) {
   const entries = settings.assistantMemory || [];
-  return [heading, "", ...entries.map(item => `- ${item.topic}：${item.preference}`), ""].join("\n");
+  const notes = settings.assistantMemoryNotes?.trim();
+  return [heading, "", ...(notes ? [notes, ""] : []), ...entries.map(item => `- ${item.topic}：${item.preference}`), ""].join("\n");
+}
+
+export function replaceAssistantMemory(settings, markdown) {
+  const entries = new Map();
+  const notes = [];
+  for (const line of markdown.trim().replace(/^# 小助手长期记忆(?:\r?\n|$)/, "").split(/\r?\n/)) {
+    const match = /^-\s+([^：]{2,32})：(.{1,180})$/.exec(line);
+    if (!match) {
+      notes.push(line);
+      continue;
+    }
+    const [, topic, preference] = match;
+    const key = topic.toLowerCase();
+    const prior = settings.assistantMemory?.find(item => item.topic.toLowerCase() === key);
+    entries.set(key, { ...prior, topic, preference, manual: true });
+  }
+  settings.assistantMemory = [...entries.values()];
+  settings.assistantMemoryNotes = notes.join("\n").trim();
 }
 
 export function updateAssistantMemory(api, { action, topic, preference, important }) {
@@ -31,13 +50,14 @@ export function updateAssistantMemory(api, { action, topic, preference, importan
       prior.lastUsed = Date.now();
       return { ok: true };
     }
-    const item = { topic, preference, important: important === true || prior?.important === true,
+    const item = { topic, preference, manual: prior?.manual === true, important: important === true || prior?.important === true,
       uses: prior?.uses || 0, lastUsed: Date.now() };
     if (prior) entries[index] = item;
     else entries.push(item);
-    while (entries.length > maxEntries || memoryMarkdown(state.settings).length > maxLength) {
-      const oldest = entries.filter(entry => entry !== item).sort((a, b) =>
+    while (entries.length > 1 && (entries.length > maxEntries || memoryMarkdown({ assistantMemory: entries }).length > maxLength)) {
+      const oldest = entries.filter(entry => entry !== item && !entry.manual).sort((a, b) =>
         Number(a.important) - Number(b.important) || a.uses - b.uses || a.lastUsed - b.lastUsed)[0];
+      if (!oldest) break;
       entries.splice(entries.indexOf(oldest), 1);
     }
     return { ok: true, topic, preference };
