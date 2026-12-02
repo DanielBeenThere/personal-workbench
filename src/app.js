@@ -662,7 +662,27 @@ function requestTaskConversion(form) {
  render();
 }
 
+let backdropPress;
+document.addEventListener('pointerdown',event=>{
+ if(!event.isPrimary)return;
+ backdropPress=event.button===0&&event.target.matches?.('[data-action="dismiss-overlay"]')
+  ?{target:event.target,id:event.pointerId,x:event.clientX,y:event.clientY}:null;
+},true);
+document.addEventListener('pointermove',event=>{
+ if(backdropPress?.id===event.pointerId&&Math.hypot(event.clientX-backdropPress.x,event.clientY-backdropPress.y)>8)
+  backdropPress=null;
+},true);
+document.addEventListener('pointerup',event=>{
+ if(backdropPress?.id!==event.pointerId)return;
+ backdropPress.released=document.elementFromPoint(event.clientX,event.clientY)===backdropPress.target;
+},true);
+document.addEventListener('pointercancel',event=>{
+ if(backdropPress?.id===event.pointerId)backdropPress=null;
+},true);
+
 app.addEventListener('click',async event=>{
+ const backdrop=backdropPress;
+ backdropPress=null;
  if(!event.target.closest('.dropdown'))hideOptions();
  const target=event.target.closest('[data-action]');
  if(!target){if(ui.chat&&!event.target.closest('.chat,.assistant-launcher')){closeAssistantChat(ui);render();}return;}
@@ -723,7 +743,7 @@ app.addEventListener('click',async event=>{
   if(action==='group-move'){moveGroup(id);return;}
   if(action==='history-tab'){ui.doneTab=value;render();return;}
   if(action==='history-more'){moreHistory();return;}
-  if(action==='dismiss-overlay'){if(event.target===target)close();return;}
+  if(action==='dismiss-overlay'){if(backdrop?.released&&backdrop.target===target&&event.target===target)close();return;}
   if(action==='close-dialog'){close();return;}
   if(action==='confirm'){await ui.dialog.run();return;}
   if(action==='task-to-idea'){requestTaskConversion(target.form);return;}
