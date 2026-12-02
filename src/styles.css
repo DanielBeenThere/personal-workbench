@@ -165,6 +165,22 @@ img.avatar{border-color:var(--portrait-border);background:var(--portrait-backgro
 .settings-form[data-form=assistant] details .field>span:empty{display:none}
 .settings-form[data-form=assistant] details textarea{resize:vertical}
 .settings-form[data-form=assistant] .button-row{margin-top:8px}
+.agent-stack .row-head{margin-bottom:0}
+.agent-stack time,.agent-permission-row{font-size:12px;color:var(--sub)}
+.agent-tag{padding:4px 9px;border:1px solid var(--active-line);border-radius:99px;background:var(--active);color:var(--active-ink);font-size:12px;white-space:nowrap}
+.agent-permission{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:start;padding-block:9px}
+.agent-permission+.agent-permission{border-top:1px solid var(--line)}
+.agent-permission details{color:var(--accent);font-size:12px}
+.agent-permission details[open]{grid-column:1/-1}
+.agent-permission summary{cursor:pointer}
+.agent-address,.agent-result{white-space:pre-wrap;overflow-wrap:anywhere}
+.agent-address{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--surface)}
+.agent-result{margin:0;color:var(--ink);max-height:28rem;overflow:auto}
+.agent-steps{margin:0;padding-inline-start:1.5em}
+.agent-steps li+li{margin-top:8px}
+.agent-log-list{display:grid;gap:8px}
+.agent-log-day{font-size:14px;color:var(--sub);margin-top:8px}
+.agent-log-tail{text-align:center;color:var(--sub);padding-block:8px}
 .today-list>p{color:var(--sub);margin-bottom:12px}.today-list .task-card{margin-bottom:11px}
 .task-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;border:1px solid var(--line);border-radius:12px;background:var(--card);min-width:0}
 :is(.task-card,.topic-tile).priority,.check.checked:has(>input[name=priority]){background:var(--priority)}
@@ -256,6 +272,11 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .task-dialog .dialog{height:100%;max-height:100%;width:100%;border-radius:0}.modal-layer.task-dialog{padding:0}.task-dialog .dialog>header{border-bottom:1px solid var(--line);padding-bottom:16px}.task-dialog .dialog-body{padding-top:20px;padding-bottom:30px}
 .group-row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:10px}.group-row strong{margin-right:auto}
 .settings-stack{display:grid;gap:14px}.settings-card{display:grid;gap:10px;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.identity{display:flex;align-items:center;gap:9px}.identity .avatar,.identity .account-avatar{width:34px;height:34px}.settings-stack>.danger{justify-self:center}
+.settings-version{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;color:var(--sub);font-size:13px}
+.release-history .settings-card>header{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+.release-history :is(small,time){color:var(--sub);font-size:12px}
+.release-history ul{padding-inline-start:20px;margin:0}.release-history li+li{margin-top:4px}
+.release-history>.button{justify-self:center}
 .button-row{display:flex;gap:8px}.button-row>.button{flex:1;padding-inline:7px;font-size:13px}
 .switch-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.switch-row input{appearance:none;cursor:pointer;width:44px;height:26px;position:relative;margin:0;border:0;background:var(--switch-track);border-radius:999px}.switch-row input::before{content:'';position:absolute;left:3px;top:3px;width:20px;height:20px;background:var(--surface);border-radius:50%;transition:transform .15s}.switch-row input:checked{background:var(--accent)}.switch-row input:checked::before{transform:translateX(18px)}
 .avatar-preview{text-align:center}.avatar-preview .avatar,.avatar-preview .account-avatar{width:90px;height:90px}
@@ -490,9 +511,3 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 }
 .dropdown>label{font-size:13px;color:var(--sub);font-weight:650}
 .message-sources{margin:8px 0 0;padding-left:19px;font-size:12px}.message-sources a{color:var(--strong-accent)}
-
-.settings-version{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;color:var(--sub);font-size:13px}
-.release-history .settings-card>header{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
-.release-history :is(small,time){color:var(--sub);font-size:12px}
-.release-history ul{padding-inline-start:20px;margin:0}.release-history li+li{margin-top:4px}
-.release-history>.button{justify-self:center}

@@ -1,4 +1,4 @@
-import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.0.0";
+import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.1.0";
 
 const workspacePath = "/rest/v1/workbench_workspaces";
 
@@ -14,7 +14,7 @@ export function createCloudData(fetcher = globalThis.fetch) {
     });
     const data = response.status === 204 ? null : await response.json();
     if (!response.ok) {
-      const error = new Error(data?.message || data?.msg || "工作台服务暂时不可用。");
+      const error = new Error(data?.message || data?.msg || data?.error || "工作台服务暂时不可用。");
       error.status = response.status;
       error.code = data?.code || data?.error_code;
       throw error;
@@ -29,6 +29,9 @@ export function createCloudData(fetcher = globalThis.fetch) {
   }
 
   return {
+    agentRequest(action, token, body) {
+      return request("/functions/v1/workbench-mcp/manage/"+action, {token, method:"POST", body});
+    },
     modelRequest(action, token, init) {
       return fetcher(new URL(`/functions/v1/workbench-deepseek/${action}`, supabaseUrl), {
         ...init,

@@ -1,11 +1,15 @@
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.0.0';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.0.0';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.0.0';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.0.0';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.0.0';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.0.0';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.0.0';
-import {releases} from './releases.js?v=v1.0.0';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.1.0';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.1.0';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.1.0';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.1.0';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.1.0';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.1.0';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.1.0';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.1.0';
+import {assignmentLabel} from './agent-preview.js?v=v1.1.0';
+export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
+export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
+import {releaseLog,releases} from './releases.js?v=v1.1.0';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -40,8 +44,9 @@ const portraits=[['warm-female','暖色女助手'],['cool-female','冷色女助�
 const styles=[['direct','简洁直接'],['care','温暖关怀'],['fun','可爱有趣'],['custom','自定义']];
 const prompt=defaultAssistantStyle;
 const isReleaseBuild=Boolean(globalThis.document?.querySelector('meta[name="workbench-release"]'));
+const logEntries=releaseLog(releases);
 
-const releaseCard=(entry,esc)=>`<article class="settings-card"><header><h2>${esc(entry.version)}</h2>${entry.legacy?'<small>早期版本</small>':''}</header>
+const releaseCard=(entry,esc)=>`<article class="settings-card"><header><h2>${esc(entry.version)}</h2>${entry.supplemental?'<small>历史补录</small>':entry.legacy?'<small>早期版本</small>':''}</header>
  ${entry.date?`<time datetime="${esc(entry.date)}">${esc(entry.date)}</time>`:'<small>待发布</small>'}
  <ul>${entry.changes.map(change=>`<li>${esc(change)}</li>`).join('')}</ul></article>`;
 
@@ -49,13 +54,12 @@ export function appendReleaseHistory(control,ui,esc) {
  const previous=control.previousElementSibling;
  const bottom=previous?.getBoundingClientRect().bottom??0;
  const limit=previous?bottom+window.innerHeight:window.innerHeight;
- while(ui.releaseLogCount<releases.length){
-  control.insertAdjacentHTML('beforebegin',releaseCard(releases[ui.releaseLogCount++],esc));
+ while(ui.releaseLogCount<logEntries.length){
+  control.insertAdjacentHTML('beforebegin',releaseCard(logEntries[ui.releaseLogCount++],esc));
   if(control.previousElementSibling.getBoundingClientRect().bottom>=limit)break;
  }
- if(ui.releaseLogCount>=releases.length)control.remove();
+ if(ui.releaseLogCount>=logEntries.length)control.remove();
 }
-
 
 function authPasswordField(button, registration=false) {
  return `<div class="field"><label class="field-title" for="auth-password">密码</label><div class="password-field">
@@ -107,16 +111,18 @@ export function settingsView(h) {
  const {account,settings}=state();
  const connection=modelConnection(settings);
  const appearance=settings.appearance==='warm'?'warm':'cool';
+ if(agentIntegrationEnabled&&(ui.section==='agents'||ui.section.startsWith('agent-')))return agentPreviewView(h);
  if(ui.section==='settings')return `${toolbar('设置','返回当前板块')}<div class="settings-stack">
   <section class="settings-card"><h2>账号</h2><div class="identity">${accountAvatar()}<strong>${esc(account.displayName||account.email||'Daniel')}</strong></div><div class="button-row">${button('修改昵称','setting-section','','data-value="nickname"')}${cloudWorkspace?'':button('修改密码','setting-section','','data-value="password"')}${button('上传头像','setting-section','','data-value="avatar"')}</div></section>
   <section class="settings-card"><h2 id="appearance-heading">外观</h2><div class="button-row" role="group" aria-labelledby="appearance-heading">${[['cool','冷色调'],['warm','暖色调']].map(([key,label])=>button(label,'appearance',appearance===key?'selected':'',`data-value="${key}" aria-pressed="${appearance===key}"`)).join('')}</div></section>
   <section class="settings-card"><h2>小助手与模型</h2><p class="muted">DeepSeek · ${connection.status==='connected'?'已连接':'未连接'}</p><div class="button-row">${button('配置 API Key','setting-section','','data-value="model"')}${button('个性化小助手','setting-section','','data-value="personalization"')}</div></section>
+  ${agentIntegrationEnabled?`<section class="settings-card"><header class="row-head"><div><h2>Agent 接入</h2><p class="muted">查看和管理已连接的 Agent</p></div>${button('管理','setting-section','','data-value="agents" aria-label="管理 Agent"')}</header></section>`:''}
   <section class="settings-card"><h2>数据与备份</h2><div class="button-row">${button('导出备份','export-backup')}${button('从备份导入','import-backup','','title="支持 JSON 备份和旧版 HTML 待办清单"')}</div>${cloudWorkspace?'':toggle('自动备份','auto-backup',settings.autoBackup)}<input hidden id="backup-input" type="file" accept=".json,.html,.htm,application/json,text/html" data-onchange="backup-file"></section>
   ${button('退出登录','logout','danger')}
   <footer class="settings-version"><span>版本 ${esc(releases[0].version)}${isReleaseBuild?'':' · 本地预览'}</span>${button('更新日志','setting-section','text-button','data-value="release-history"')}</footer>
  </div>`;
- if(ui.section==='release-history')return `${toolbar('更新日志','设置')}<section class="settings-stack release-history" aria-label="更新日志">${releases.slice(0,ui.releaseLogCount).map(entry=>releaseCard(entry,esc)).join('')}
-  ${ui.releaseLogCount<releases.length?button('加载更早版本','release-history-more','soft'):''}</section>`;
+ if(ui.section==='release-history')return `${toolbar('更新日志','设置')}<section class="settings-stack release-history" aria-label="更新日志">${logEntries.slice(0,ui.releaseLogCount).map(entry=>releaseCard(entry,esc)).join('')}
+  ${ui.releaseLogCount<logEntries.length?button('加载更早版本','release-history-more','soft'):''}</section>`;
  if(ui.section==='nickname')return `${toolbar('修改昵称','设置')}<form class="editor settings-form" data-form="nickname">${field('昵称','nickname',account.displayName,'text','required')}${primary('保存昵称')}</form>`;
  if(ui.section==='password')return `${toolbar('修改密码','设置')}<form class="editor settings-form" data-form="password">${field('当前密码','oldPassword','','password','required')}${field('新密码','newPassword','','password','required minlength="6"')}${field('确认新密码','checkPassword','','password','required')}${primary('保存密码')}</form>`;
  if(ui.section==='avatar')return `${toolbar('上传头像','设置')}<form class="editor settings-form" data-form="avatar"><span>当前头像</span><div class="avatar-preview">${ui.avatarDraft?`<img class="avatar" src="${esc(ui.avatarDraft)}" alt="头像预览">`:accountAvatar()}</div><input name="image" type="file" accept="image/*" data-onchange="avatar-file" required>${primary('确认上传')}</form>`;
@@ -249,7 +255,7 @@ let dailyAttempt;
 let dailyInFlight;
 const publicFocusSearches=['项目管理 提前排期 方法','任务委派 AI 人工协作 核查','办理事项 官方指南 查询方法'];
 
-function fallbackFocus(picks, style) {
+function fallbackFocus(picks, style, state) {
  if(!picks.length)return '今日重点：当前没有可直接推进的未完成任务。';
  const intro=style==='care'?'早安，今天可以先从这几件事做起。':
   style==='fun'?'早安！今天先攻下这几件事。':'今日优先推进';
@@ -257,7 +263,7 @@ function fallbackFocus(picks, style) {
   const savedStep=typeof task.guidance?.summary==='string'&&task.guidance.summary.trim();
   const own=savedStep?`按已有指导先做：${savedStep.slice(0,120)}`:lead?'先发出预约或确认请求，记录预期回复时间。':
    dependencies?'先明确可交付成果，完成后通知后续任务的负责人。':'先确定可验收的结果，安排一个专注时段动手。';
-  const delegate=task.assignee&&task.assignee!=='本人'?`请 ${task.assignee} 先整理材料或提交初稿，你负责核对。`:
+  const delegate=task.assignee&&task.assignee!=='本人'?`请 ${assignmentLabel(state,task.assignee)} 先整理材料或提交初稿，你负责核对。`:
    '可让 Agent 先整理材料或起草，你把关。需要外部审批时向负责机构确认材料和办理时限。';
   return `${i+1}. ${task.title}（${reason}）\n${own}${delegate}`;
  }).join('\n\n');
@@ -283,9 +289,9 @@ export function runDailyFocus(h, now=Date.now()) {
   if(current.settings.dailyFocus?.at(-1)?.slot>=slot)return;
   const picks=dailyFocusCandidates(current,slot);
   const assistant=current.settings.assistant;
-  let text=fallbackFocus(picks,assistant.style),sources=[];
+  let text=fallbackFocus(picks,assistant.style,current),sources=[];
   if(picks.length&&model.connection.status==='connected'){
-   const items=picks.map(({task,reason})=>({title:task.title,reason,due:task.due,assignee:task.assignee,description:task.description?.slice(0,600),guidance:task.guidance?.summary?.slice(0,220)}));
+   const items=picks.map(({task,reason})=>({title:task.title,reason,due:task.due,assignee:assignmentLabel(current,task.assignee),description:task.description?.slice(0,600),guidance:task.guidance?.summary?.slice(0,220)}));
    try{
     const response=await model.send({
      transcript:[],assistant,accountName:current.account.displayName,thinking:current.settings.model.thinking,isCurrent,
@@ -360,12 +366,13 @@ export function syncAssistantSession(ui, state) {
  cancelPendingChange(ui.chat);
  cancelPendingChange(retainedChat);
  retainedChat=newChat();
- Object.assign(ui,{chat:null,dialog:null,settingsOrigin:null,idea:null,assistantDraft:null,assistantDetails:null,modelKey:'',modelValidated:false,modelChoices:[],modelChoice:''});
+ Object.assign(ui,{chat:null,dialog:null,settingsOrigin:null,idea:null,assistantDraft:null,assistantDetails:null,modelKey:'',modelValidated:false,modelChoices:[],modelChoice:'',agentLogs:null,agentResult:undefined,agentToolInput:undefined,cloudAgents:[],agentConsent:null});
  model.resetSession();
  return true;
 }
 
 export async function settingsAction(action,h,event) {
+ if(agentIntegrationEnabled&&/^(?:form:)?agent-/.test(action))return agentPreviewAction(action,h,event);
  const {ui,state,api,render,notify,confirmation,openTask,makeId}=h;
  const values=event.type==='submit'?Object.fromEntries(new FormData(event.target)):{};
  const control=event.target.closest('[data-action]')||event.target;
@@ -403,7 +410,7 @@ export async function settingsAction(action,h,event) {
     }catch(error){ui.authMessage=error.message;if(!cloudWorkspace){ui.authChallenge=auth.challengeRequired(values.email);refreshCaptcha(ui);}render();}
     return;
   }
-  case 'setting-section':ui.section=value;ui.avatarDraft='';ui.assistantDraft=null;ui.assistantDetails=null;render();return;
+  case 'setting-section':ui.section=value;ui.avatarDraft='';ui.assistantDraft=null;ui.assistantDetails=null;render();if(['agents','agent-connect'].includes(value))void refreshAgentConnections(h);return;
   case 'appearance':{
    if(!['cool','warm'].includes(value)||state().settings.appearance===value)return;
    api.store.update(data=>{data.settings.appearance=value;});

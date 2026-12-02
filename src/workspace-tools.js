@@ -1,6 +1,6 @@
-import { updateAssistantMemory } from "./assistant-memory.js?v=v1.0.0";
-import { reminderTime } from "./task-reminders.js?v=v1.0.0";
-import { createApi } from "./domain.js?v=v1.0.0";
+import { updateAssistantMemory } from "./assistant-memory.js?v=v1.1.0";
+import { reminderTime } from "./task-reminders.js?v=v1.1.0";
+import { createApi } from "./domain.js?v=v1.1.0";
 
 const fields = {
   tasks: ["title", "description", "themeId", "parentId", "status", "due", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],
@@ -147,7 +147,7 @@ function validatedFields(state, entity, input) {
   return input;
 }
 
-export async function runWorkspaceTool(api, name, args, requestConfirmation) {
+export async function runWorkspaceTool(api, name, args, requestConfirmation, context = {}) {
   const state = api.store.get();
   if (!state.session) throw new Error("请先登录。");
   if (name === "assistant_memory") {
@@ -165,16 +165,17 @@ export async function runWorkspaceTool(api, name, args, requestConfirmation) {
   }
   const { entity, action } = args || {};
   if (name === "read_workspace" && [...entities, "completions"].includes(entity)) return read(state, args);
-  if (name === "change_workspace" && action === "batch") return batch(api, api.assistantBatchSnapshot(), args.operations, requestConfirmation);
-  if (name === "change_workspace" && action === "copy") return change(api, state, name, copyTask(state, args), requestConfirmation);
-  return change(api, state, name, args, requestConfirmation);
+  if (name === "change_workspace" && action === "batch") return batch(api, api.assistantBatchSnapshot(), args.operations, requestConfirmation, context);
+  if (name === "change_workspace" && action === "copy") return change(api, state, name, copyTask(state, args), requestConfirmation, context);
+  return change(api, state, name, args, requestConfirmation, context);
 }
 
-function change(api, state, name, args, requestConfirmation) {
+function change(api, state, name, args, requestConfirmation, { author, authorizeChange }) {
   const { entity, action, id } = args || {};
   if (name !== "change_workspace" || !entities.includes(entity) || !["create", "update", "delete", "convert_to_idea"].includes(action)) {
     throw new Error("不支持该工作台操作。");
   }
+  authorizeChange?.(state,args);
   const previous = state[entity].find(item => item.id === id);
   if (action !== "create" && !previous) throw new Error("找不到要修改的记录，请先查询。");
   if (action === "convert_to_idea") {
@@ -209,7 +210,7 @@ function change(api, state, name, args, requestConfirmation) {
     if (patch.remindAt && !/(?:Z|[+-]\d{2}:\d{2})$/i.test(patch.remindAt)) throw new Error("请先确认带时区的完整提醒时间。");
     item.remindAt = reminderTime(patch.remindAt);
   }
-  if (progress?.trim()) item.updates = [{ id: crypto.randomUUID(), at: new Date().toISOString(), author: "小助手", body: progress.trim() }];
+  if (progress?.trim()) item.updates = [{ id: crypto.randomUUID(), at: new Date().toISOString(), author: author || "小助手", body: progress.trim() }];
   if (guidanceSummary !== undefined || guidancePrompt !== undefined) {
     item.guidance = { ...previous?.guidance, ...(guidanceSummary !== undefined && { summary: guidanceSummary }),
       ...(guidancePrompt !== undefined && { prompt: guidancePrompt }) };
@@ -253,7 +254,7 @@ function copyTask(state, { entity, id, fields: overrides }) {
   return { entity, action: "create", fields: { ...fields, ...overrides } };
 }
 
-function batch(api, snapshot, operations, requestConfirmation) {
+function batch(api, snapshot, operations, requestConfirmation, context) {
   if (!Array.isArray(operations) || operations.length < 1 || operations.length > 50) {
     throw new Error("每批必须包含 1 至 50 个操作。");
   }
@@ -289,7 +290,7 @@ function batch(api, snapshot, operations, requestConfirmation) {
         const context = [parent && `上级「${parent.title}」`, target?.due && `截止 ${target.due}`].filter(Boolean).join("，");
         descriptions.push(description + (context ? `（${context}）` : ""));
         return { ok: true, message: perform() };
-      });
+      }, context);
       if (ref) references.set(ref, result.record.id);
       if (result.record) {
         const parent = before.tasks.find(task => task.id === result.record.parentId);

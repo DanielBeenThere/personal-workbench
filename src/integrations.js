@@ -1,4 +1,4 @@
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.0.0";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.1.0";
 
 export { createRemoteAdapters };
 
@@ -218,7 +218,7 @@ export function createDemoModel(api) {
 }
 
 /** Prototype task handoff. A deployed service must enforce identity and claims atomically server-side. */
-export function createLocalAgent(store, { lockName = "personal-workbench:agent" } = {}) {
+export function createLocalAgent(store, { lockName = "personal-workbench:agent", authorize, onChange, author } = {}) {
   const activeFor = (state, task) => state.agentClaims?.find((claim) =>
     claim.taskId === task.id && claim.version === task.guidance.version);
   const available = (state, task, agent) => ready(task) && task.assignee === agent
@@ -235,12 +235,14 @@ export function createLocalAgent(store, { lockName = "personal-workbench:agent" 
     },
     claim({ taskId, agent, version }) {
       return underLock(() => store.update((state) => {
+        authorize?.(state, agent);
         const task = state.tasks.find((item) => item.id === taskId);
         if (!available(state, task, agent) || task.guidance.version !== version) {
           throw new Error("该任务不可领取，或指导已更新");
         }
         const claim = { id: crypto.randomUUID(), taskId, agent, version };
         (state.agentClaims ||= []).push(claim);
+        onChange?.(state, "领取任务", task, claim);
         return claim;
       }));
     },
@@ -248,22 +250,31 @@ export function createLocalAgent(store, { lockName = "personal-workbench:agent" 
       const body = clean(progress);
       if (!body) throw new Error("请提供执行进展");
       return underLock(() => store.update((state) => {
+        authorize?.(state, agent);
+        const previous = state.tasks.flatMap(task => task.updates || []).find(update =>
+          update.agentClaimId === id && update.agentIdentity === agent);
+        if (previous) return previous;
         const claim = state.agentClaims?.find((entry) => entry.id === id);
         const task = state.tasks.find((entry) => entry.id === claim?.taskId);
         if (!claim || claim.agent !== agent || !ready(task) || task.assignee !== agent
           || task.guidance.version !== claim.version || !prerequisitesMet(state, task)) {
           throw new Error("领取已失效，无法更新该任务");
         }
-        const update = { id: crypto.randomUUID(), author: agent, body, at: new Date().toISOString() };
+        const update = { id: crypto.randomUUID(), author: author || agent, body, at: new Date().toISOString(),
+          agentClaimId: id, agentIdentity: agent };
         (task.updates ||= []).unshift(update);
         task.guidance.executedVersion = claim.version;
         state.agentClaims = state.agentClaims.filter((entry) => entry.id !== id);
+        onChange?.(state, "提交执行回执", task, claim);
         return update;
       }));
     },
     release(id, agent) {
       return underLock(() => store.update((state) => {
+        authorize?.(state, agent);
+        const claim = state.agentClaims?.find(entry => entry.id === id && entry.agent === agent);
         state.agentClaims = (state.agentClaims || []).filter((claim) => claim.id !== id || claim.agent !== agent);
+        if (claim) onChange?.(state, "释放领取", state.tasks.find(task => task.id === claim.taskId), claim);
       }));
     },
   };

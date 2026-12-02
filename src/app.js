@@ -1,7 +1,9 @@
-import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=v1.0.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.0.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.0.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead} from './settings.js?v=v1.0.0';
+import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=v1.1.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.1.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.1.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.1.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.1.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.1.0';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.
@@ -18,7 +20,7 @@ const customAssignee = '其他／自定义';
 const chartPageSize = 10;
 const firstTrackedChartDay = '2026-11-11';
 const ui = {
-  page:'today', section:'', themeId:null, mobileTree:false, sidebar:false, collapsed:false, defaultTheme:false,
+  page:'today', section:agentIntegrationEnabled?agentPreviewSection:'', themeId:null, mobileTree:false, sidebar:false, collapsed:false, defaultTheme:false,
   editingThemes:false, expanded:new Set(), dialog:null, doneTab:'details', historyDays:14, chartDays:chartPageSize,
   toast:'', chat:null, authMode:'login', authMessage:'', captcha:'', authChallenge:false,
   workspaceQuery:'', searchOrigin:null, searchTheme:false
@@ -220,7 +222,9 @@ function taskForm(task) {
   }
   const updateRows=(task.updates||[]).slice().sort((a,b)=>b.at.localeCompare(a.at)).map(update=>`<li><strong>${esc(prettyDate(update.at))} · ${esc(update.author)}</strong><p>${esc(update.body)}</p></li>`).join('');
   const guidance=task.guidance||{};
-  const assignedToPreset=people.includes(task.assignee);
+  const connected=(cloudWorkspace?ui.cloudAgents||[]:agentIntegrationEnabled?previewConnections(data):[])
+   .filter(item=>(!item.revoked&&(!cloudWorkspace||item.connected))||agentAssignment(item.id)===task.assignee);
+  const assignedToPreset=people.includes(task.assignee)||connected.some(item=>agentAssignment(item.id)===task.assignee);
   const assignee=assignedToPreset?task.assignee:task.assignee?customAssignee:'本人';
   const showCustomAssignee=assignee===customAssignee;
   return `<form data-form="task" class="editor">
@@ -231,7 +235,8 @@ function taskForm(task) {
   ${taskSelect('所属主题','themeId',themes.find(t=>t.id===(task.themeId||''))?.name||'未归类',themes.map(t=>option(t.id,t.name,task.themeId||'')).join(''))}
   ${taskSelect('上级任务','parentId',parents.find(t=>t.id===task.parentId)?.title||'无上级 · 作为一级任务',option('','无上级 · 作为一级任务',task.parentId||'')+parents.map(t=>option(t.id,t.title,task.parentId)).join(''))}
   ${taskSelect('前置任务','prerequisites',data.tasks.find(t=>selectedPrerequisites.has(t.id))?.title||'关联前置任务',option('','关联前置任务',[...selectedPrerequisites][0]||'')+themes.map(theme=>`<optgroup label="${esc(theme.name)}">${data.tasks.filter(t=>(t.themeId||'')===theme.id).flatMap(t=>t.parentId?[]:[t,...data.tasks.filter(c=>c.parentId===t.id)]).filter(t=>t.id!==task.id).map(t=>option(t.id,(t.parentId?'　':'')+t.title,[...selectedPrerequisites][0],wouldCycle(t.id))).join('')}</optgroup>`).join(''))}
-  ${taskSelect('交给谁来做','assignee',assignee,people.map(value=>option(value,value,assignee)).join(''))}
+  ${taskSelect('交给谁来做','assignee',connected.find(item=>agentAssignment(item.id)===assignee)?.name||assignmentLabel(data,assignee),people.map(value=>option(value,value,assignee)).join('')+
+   connected.map(item=>option(agentAssignment(item.id),item.name+(item.revoked?' · 已撤销':' · 已连接'),assignee)).join(''))}
   <div data-custom-assignee ${showCustomAssignee?'':'hidden'}>${field('自定义执行人','assigneeCustom',assignedToPreset?'':task.assignee,'text',`placeholder="输入执行人姓名" ${showCustomAssignee?'':'disabled'}`)}</div>
   ${taskSelect('进度','status',task.status||'未开始',statuses.map(value=>option(value,value,task.status||'未开始')).join(''))}
   <section><header class="row-head"><h2>任务进展</h2>${button('新增任务进展','progress','soft')}</header>${updateRows?`<ul class="timeline">${updateRows}</ul>`:empty('暂无进展')}</section>
@@ -593,7 +598,8 @@ function goBack() {
   else {close();return;}
  }else if(ui.section==='settings'){returnFromSettings();return;}
  else if(ui.section){
-  ui.section=ui.section==='assistant-avatars'?'personalization':['nickname','password','avatar','model','personalization','release-history'].includes(ui.section)?'settings':'';
+  ui.section=ui.section==='assistant-avatars'?'personalization':['agent-connect','agent-permissions','agent-logs'].includes(ui.section)?'agents':
+   ['nickname','password','avatar','model','personalization','release-history','agents'].includes(ui.section)?'settings':'';
  }else if(ui.page==='search'){
   if(ui.idea)ui.idea=null;
   else {
@@ -832,6 +838,11 @@ app.addEventListener('scroll',event=>{
   settingsAction('chat-older',helpers,event).catch(error=>notify(error.message));
  }
 },true);
+window.addEventListener('scroll',()=>{
+ if(ui.section!=='agent-logs'||ui.dialog||window.scrollY<=(ui.agentLogs?.loadedAt??0))return;
+ const tail=app.querySelector('[data-agent-log-tail]');
+ if(tail&&tail.getBoundingClientRect().bottom<=innerHeight)void settingsAction('agent-log-more',helpers,{target:tail});
+},{passive:true});
 app.addEventListener('keydown',event=>{
  const input=event.target;
  if(event.key!=='Enter'||!input.matches('.chat-input')||event.isComposing||event.keyCode===229)return;
@@ -909,6 +920,7 @@ window.addEventListener('workbench-cloud-status',()=>{
 api.store.subscribe(next=>{
  queueMicrotask(()=>{
   const changedAccount=syncAssistantSession(ui,next);
+  if(changedAccount&&next.session)void refreshAgentConnections(helpers);
   if(!changedAccount&&(next.revision===lastRenderedRevision||ui.dialog&&next.session))return;
   if(!next.session){ui.dialog=null;ui.chat=null;}
   render();
@@ -920,6 +932,8 @@ render();
 runDailyFocus(helpers);
 setInterval(()=>runDailyFocus(helpers),10000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)runDailyFocus(helpers);});
+window.addEventListener('focus',()=>{if(cloudWorkspace&&state().session)void refreshAgentConnections(helpers);});
+setInterval(()=>{if(cloudWorkspace&&ui.section==='agent-connect'&&!document.hidden)void refreshAgentConnections(helpers);},4000);
 setInterval(()=>{
  if(!ui.dialog&&!ui.chat&&!ui.section&&['today','themes','deadlines'].includes(ui.page)&&lastRenderedDay!==localDay())render();
  const dot=app.querySelector('.assistant-unread');
