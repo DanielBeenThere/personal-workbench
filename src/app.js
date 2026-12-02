@@ -1,9 +1,9 @@
-import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.3.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.3.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.3.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.3.0';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.3.0';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.3.0';
+import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.3.1';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.3.1';
+import {searchWorkspace} from './workspace-search.js?v=v1.3.1';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.3.1';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.3.1';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.3.1';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.

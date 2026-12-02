@@ -1,7 +1,7 @@
-import { makeDemoContent } from "./demo-content.js?v=v1.3.0";
-import { parseLegacyBoard } from "./legacy-board.js?v=v1.3.0";
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.3.0";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.3.0";
+import { makeDemoContent } from "./demo-content.js?v=v1.3.1";
+import { parseLegacyBoard } from "./legacy-board.js?v=v1.3.1";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.3.1";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.3.1";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
 export const workloadUnits = ["小时", "天", "周", "月"];
@@ -171,10 +171,11 @@ function normalizeGuidance(previous, input) {
   const prior = previous || blankGuidance();
   const prompt = String(source.prompt || "").trim();
   const summary = String(source.summary || "").trim() || summarize(prompt);
-  const references = (source.references || []).map((ref) => ({ name: String(ref.name || ""), url: String(ref.url || "") }));
+  const referenceContent = (refs) => (refs || []).map((ref) => ({ name: String(ref.name || ""), url: String(ref.url || "") }));
+  const references = referenceContent(source.references);
   const sanitized = { summary, prompt, references };
   const changed = JSON.stringify(sanitized) !== JSON.stringify({
-    summary: prior.summary || "", prompt: prior.prompt || "", references: prior.references || [],
+    summary: prior.summary || "", prompt: prior.prompt || "", references: referenceContent(prior.references),
   });
   return {
     ...sanitized, version: (prior.version || 0) + Number(changed),

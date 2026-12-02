@@ -1,9 +1,9 @@
-import { updateAssistantMemory } from "./assistant-memory.js?v=v1.3.0";
-import { reminderTime } from "./task-reminders.js?v=v1.3.0";
-import { createApi } from "./domain.js?v=v1.3.0";
+import { updateAssistantMemory } from "./assistant-memory.js?v=v1.3.1";
+import { reminderTime } from "./task-reminders.js?v=v1.3.1";
+import { createApi } from "./domain.js?v=v1.3.1";
 
 const fields = {
-  tasks: ["title", "description", "themeId", "parentId", "status", "due", "workload", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],
+  tasks: ["title", "description", "themeId", "parentId", "status", "due", "workload", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidance", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],
   themes: ["name", "groupId", "status", "priority", "due"],
   groups: ["name"],
   ideas: ["title", "body"],
@@ -11,7 +11,7 @@ const fields = {
 
 const entities = Object.keys(fields);
 const queryFields = {
-  tasks: ["id", "title", "description", "themeId", "parentId", "status", "due", "workload", "remindAt", "assignee", "priority", "completedAt", "prerequisites", "guidanceSummary", "guidancePrompt", "progress"],
+  tasks: ["id", "title", "description", "themeId", "parentId", "status", "due", "workload", "remindAt", "assignee", "priority", "completedAt", "prerequisites", "guidance", "guidanceSummary", "guidancePrompt", "progress"],
   themes: ["id", ...fields.themes, "completedAt"],
   groups: ["id", "name"],
   ideas: ["id", "title", "body"],
@@ -81,6 +81,7 @@ function read(state, args) {
     const { field, op, value } = condition || {};
     checkField(field);
     if (field === "workload" && (value !== null || !["eq", "neq"].includes(op))) throw new Error("预计工作量只能筛选是否为空。");
+    if (field === "guidance") throw new Error("请选择指导标题或正文作为筛选字段。");
     if (!Object.hasOwn(comparison, op) || (op === "in" ? !Array.isArray(value) || !value.every(scalar)
       : op === "contains" ? typeof value !== "string" : !scalar(value))
       || (["lt", "lte", "gt", "gte"].includes(op) && typeof value !== "string" && typeof value !== "number")) {
@@ -96,6 +97,7 @@ function read(state, args) {
   for (const rule of orderBy) {
     checkField(rule?.field);
     if (rule.field === "workload") throw new Error("预计工作量不支持直接排序。");
+    if (rule.field === "guidance") throw new Error("请选择指导标题或正文作为排序字段。");
     if (!["asc", "desc"].includes(rule.direction)) throw new Error("排序方向必须是 asc 或 desc。");
   }
   const records = (state[entity] || []).filter(item => filters.every(({ field, op, value }) => comparison[op](queryValue(item, field), value)));
@@ -135,11 +137,32 @@ function read(state, args) {
     records: matches.slice(offset, offset + size).map(project) };
 }
 
+function guidancePatch(value, previous) {
+  if (!value || typeof value !== "object" || Array.isArray(value)
+    || Object.keys(value).some(key => !["summary", "prompt", "references"].includes(key))
+    || ["summary", "prompt"].some(key => Object.hasOwn(value, key) && typeof value[key] !== "string")) {
+    throw new Error("下一步指导支持修改 summary（标题）、prompt（正文）和 references（参考资料）。");
+  }
+  if (Object.hasOwn(value, "references")) {
+    const retainedFiles = new Set((previous?.references || []).map(ref => ref.url));
+    if (!Array.isArray(value.references) || value.references.some(ref => {
+      if (!ref || typeof ref.name !== "string" || typeof ref.url !== "string"
+        || Object.keys(ref).some(key => !["name", "url"].includes(key))) return true;
+      if (!ref.url) return !ref.name.trim();
+      if (retainedFiles.has(ref.url)) return false;
+      try { return !["https:", "http:"].includes(new URL(ref.url).protocol); }
+      catch { return true; }
+    })) throw new Error("参考资料须提供名称和有效的网页链接，可保留已有附件。");
+  }
+  return value;
+}
+
 function validatedFields(state, entity, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("请提供要保存的字段。");
   for (const [key, value] of Object.entries(input)) {
     if (!fields[entity].includes(key)) throw new Error("该字段不支持助手修改。");
     if (key === "workload") continue; // Task saves validate the amount and unit together.
+    if (key === "guidance") continue; // The patch is validated against the previous guidance below.
     const valid = key === "priority" ? typeof value === "boolean"
       : key === "prerequisites" ? Array.isArray(value) && value.every(id => typeof id === "string")
       : (key.endsWith("Id") && value === null) || (typeof value === "string" && value.length <= 4000);
@@ -204,7 +227,7 @@ function change(api, state, name, args, requestConfirmation, { author, authorize
       return "已删除。";
     });
   }
-  const { progress, guidanceSummary, guidancePrompt, sourceIdeaId, ...patch } = validatedFields(state, entity, args.fields);
+  const { progress, guidance, guidanceSummary, guidancePrompt, sourceIdeaId, ...patch } = validatedFields(state, entity, args.fields);
   const item = { ...(action === "update" ? previous : {}), ...patch };
   if (sourceIdeaId) {
     if (entity !== "tasks" || action !== "create") throw new Error("原灵感只能用于创建任务。");
@@ -215,9 +238,10 @@ function change(api, state, name, args, requestConfirmation, { author, authorize
     item.remindAt = reminderTime(patch.remindAt);
   }
   if (progress?.trim()) item.updates = [{ id: crypto.randomUUID(), at: new Date().toISOString(), author: author || "小助手", body: progress.trim() }];
-  if (guidanceSummary !== undefined || guidancePrompt !== undefined) {
+  if (guidance !== undefined || guidanceSummary !== undefined || guidancePrompt !== undefined) {
     item.guidance = { ...previous?.guidance, ...(guidanceSummary !== undefined && { summary: guidanceSummary }),
-      ...(guidancePrompt !== undefined && { prompt: guidancePrompt }) };
+      ...(guidancePrompt !== undefined && { prompt: guidancePrompt }),
+      ...(guidance !== undefined && guidancePatch(guidance, previous?.guidance)) };
   }
   if (api[entity]?.save) {
     const result = api[entity].save(item);

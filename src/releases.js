@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  { version: "v1.3.1", date: "2026-12-02", bump: "patch", changes: ["修复小助手与已授权外部 Agent 编辑任务下一步指导时，无法使用完整指导字段的问题。", "指导内容原样保存时保留原版本，避免重复执行。"] },
   { version: "v1.3.0", date: "2026-12-02", bump: "minor", changes: ["编辑任务可填写预计工作量，支持小时、天、周和月。", "小助手和已授权的外部 Agent 可读取、修改或清空预计工作量。"] },
   { version: "v1.2.0", date: "2026-12-02", bump: "minor", changes: ["今日重点可由小助手定时任务或已授权的外部 Agent 发布，以最近一次发布为准。", "外部 Agent 可以按指定数量和顺序发布未完成任务，页面不再自动补齐。"] },
   { version: "v1.1.0", date: "2026-12-02", bump: "minor", changes: ["新增 Agent 接入，可授权 Hermes 查询工作台、领取、派单并提交回执。", "领取和回执写入原有任务进展，Agent 操作记录按屏加载。"] },
