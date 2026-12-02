@@ -1,9 +1,9 @@
-import { updateAssistantMemory } from "./assistant-memory.js?v=v1.2.0";
-import { reminderTime } from "./task-reminders.js?v=v1.2.0";
-import { createApi } from "./domain.js?v=v1.2.0";
+import { updateAssistantMemory } from "./assistant-memory.js?v=v1.3.0";
+import { reminderTime } from "./task-reminders.js?v=v1.3.0";
+import { createApi } from "./domain.js?v=v1.3.0";
 
 const fields = {
-  tasks: ["title", "description", "themeId", "parentId", "status", "due", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],
+  tasks: ["title", "description", "themeId", "parentId", "status", "due", "workload", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],
   themes: ["name", "groupId", "status", "priority", "due"],
   groups: ["name"],
   ideas: ["title", "body"],
@@ -11,7 +11,7 @@ const fields = {
 
 const entities = Object.keys(fields);
 const queryFields = {
-  tasks: ["id", "title", "description", "themeId", "parentId", "status", "due", "remindAt", "assignee", "priority", "completedAt", "prerequisites", "guidanceSummary", "guidancePrompt", "progress"],
+  tasks: ["id", "title", "description", "themeId", "parentId", "status", "due", "workload", "remindAt", "assignee", "priority", "completedAt", "prerequisites", "guidanceSummary", "guidancePrompt", "progress"],
   themes: ["id", ...fields.themes, "completedAt"],
   groups: ["id", "name"],
   ideas: ["id", "title", "body"],
@@ -41,7 +41,7 @@ export const hasWorkspaceControl = text =>
 const exists = (values, id) => values.some(item => item.id === id);
 const label = item => item.title || item.name || "";
 const summary = item => Object.fromEntries(Object.entries(item).filter(([key]) =>
-  ["id", "title", "name", "status", "themeId", "groupId", "parentId", "due", "remindAt", "assignee", "priority", "at", "kind"].includes(key)));
+  ["id", "title", "name", "status", "themeId", "groupId", "parentId", "due", "workload", "remindAt", "assignee", "priority", "at", "kind"].includes(key)));
 
 const normalizedName = value => value.normalize("NFKC").toLowerCase().replace(/[\p{P}\s]/gu, "");
 
@@ -80,6 +80,7 @@ function read(state, args) {
   for (const condition of filters) {
     const { field, op, value } = condition || {};
     checkField(field);
+    if (field === "workload" && (value !== null || !["eq", "neq"].includes(op))) throw new Error("预计工作量只能筛选是否为空。");
     if (!Object.hasOwn(comparison, op) || (op === "in" ? !Array.isArray(value) || !value.every(scalar)
       : op === "contains" ? typeof value !== "string" : !scalar(value))
       || (["lt", "lte", "gt", "gte"].includes(op) && typeof value !== "string" && typeof value !== "number")) {
@@ -94,10 +95,12 @@ function read(state, args) {
   }
   for (const rule of orderBy) {
     checkField(rule?.field);
+    if (rule.field === "workload") throw new Error("预计工作量不支持直接排序。");
     if (!["asc", "desc"].includes(rule.direction)) throw new Error("排序方向必须是 asc 或 desc。");
   }
   const records = (state[entity] || []).filter(item => filters.every(({ field, op, value }) => comparison[op](queryValue(item, field), value)));
-  const project = item => select ? Object.fromEntries([...new Set(["id", ...select])].map(key => [key, queryValue(item, key)])) : summary(item);
+  const project = item => select ? Object.fromEntries([...new Set(["id", ...select])].map(key => [key, queryValue(item, key)]))
+    : { ...summary(item), ...(entity === "tasks" && { workload: item.workload ?? null }) };
   if (id) {
     const item = records.find(entry => entry.id === id);
     if (!item) throw new Error("找不到该记录。");
@@ -136,6 +139,7 @@ function validatedFields(state, entity, input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("请提供要保存的字段。");
   for (const [key, value] of Object.entries(input)) {
     if (!fields[entity].includes(key)) throw new Error("该字段不支持助手修改。");
+    if (key === "workload") continue; // Task saves validate the amount and unit together.
     const valid = key === "priority" ? typeof value === "boolean"
       : key === "prerequisites" ? Array.isArray(value) && value.every(id => typeof id === "string")
       : (key.endsWith("Id") && value === null) || (typeof value === "string" && value.length <= 4000);
@@ -244,7 +248,7 @@ function copyTask(state, { entity, id, fields: overrides }) {
   if (entity !== "tasks") throw new Error("复制操作只支持任务。");
   const source = state.tasks.find(task => task.id === id);
   if (!source) throw new Error("找不到源任务，请先查询。");
-  const fields = Object.fromEntries(["title", "description", "themeId", "parentId", "due", "assignee", "priority"]
+  const fields = Object.fromEntries(["title", "description", "themeId", "parentId", "due", "workload", "assignee", "priority"]
     .filter(field => source[field] !== undefined).map(field => [field, source[field]]));
   if (source.guidance?.summary) fields.guidanceSummary = source.guidance.summary;
   if (source.guidance?.prompt) fields.guidancePrompt = source.guidance.prompt;

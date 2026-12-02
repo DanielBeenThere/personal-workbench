@@ -254,6 +254,13 @@ input:not([type=checkbox]):not([type=file]),textarea,select{display:block;width:
 textarea{resize:vertical;max-width:100%}
 textarea:disabled{background:var(--disabled-surface);color:var(--disabled-text)}
 input::placeholder,textarea::placeholder{color:var(--placeholder)}
+.task-workload{display:grid;grid-template-columns:minmax(0,2fr) minmax(7em,1fr);gap:8px}
+.workload-unit-control{position:relative}
+.workload-unit-control select{appearance:none;height:100%;padding-inline-end:28px}
+.workload-unit-control select:has(option[value=""]:checked){color:var(--placeholder)}
+.workload-unit-control option{color:var(--ink)}
+.workload-unit-control .chevron{position:absolute;right:13px;top:50%;transform:translateY(-65%) rotate(45deg);color:var(--sub);pointer-events:none}
+:root[data-apple-mobile] .workload-unit-control select{font-size:max(16px,1em)}
 .workspace-search-field>input.workspace-search-input{min-height:46px;padding-inline:0 46px;border:0;border-radius:0;background:transparent;font-size:16px;appearance:none}
 .workspace-search-field>input.workspace-search-input:focus{outline:none}
 .check{display:flex;align-items:center;gap:11px;border:1px solid var(--line);border-radius:10px;padding:10px 13px;background:var(--card);min-height:44px;font-weight:650}.check.checked{background:var(--active)}

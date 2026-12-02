@@ -1,7 +1,7 @@
-import { createLocalAgent } from "./integrations.js?v=v1.2.0";
-import { runWorkspaceTool } from "./workspace-tools.js?v=v1.2.0";
-import { memoryMarkdown } from "./assistant-memory.js?v=v1.2.0";
-import { applyTodayFocus } from "./domain.js?v=v1.2.0";
+import { createLocalAgent } from "./integrations.js?v=v1.3.0";
+import { runWorkspaceTool } from "./workspace-tools.js?v=v1.3.0";
+import { memoryMarkdown } from "./assistant-memory.js?v=v1.3.0";
+import { applyTodayFocus } from "./domain.js?v=v1.3.0";
 
 export const agentPermissions = [
   ["read", "读取工作台", "筛选和查看分组、主题、任务、灵感、今日重点与完成记录。"],

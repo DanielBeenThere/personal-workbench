@@ -1,9 +1,10 @@
-import { makeDemoContent } from "./demo-content.js?v=v1.2.0";
-import { parseLegacyBoard } from "./legacy-board.js?v=v1.2.0";
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.2.0";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.2.0";
+import { makeDemoContent } from "./demo-content.js?v=v1.3.0";
+import { parseLegacyBoard } from "./legacy-board.js?v=v1.3.0";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.3.0";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.3.0";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
+export const workloadUnits = ["小时", "天", "周", "月"];
 export const assignees = ["本人", "Hermes", "Codex", "Workbuddy", "其他／自定义"];
 const done = "已完成";
 const storageKey = "personal-workbench:v1";
@@ -211,7 +212,16 @@ function validateTask(state, task, previous) {
   }
 }
 
+function validateWorkload(workload) {
+  if (workload != null && (typeof workload !== "object" || Array.isArray(workload)
+    || Object.keys(workload).length !== 2 || !Number.isFinite(workload.amount) || workload.amount <= 0
+    || !workloadUnits.includes(workload.unit))) {
+    throw new Error("预计工作量需填写大于 0 的数字，并选择小时、天、周或月。");
+  }
+}
+
 function saveTask(store, input, { confirm = false } = {}) {
+  validateWorkload(input.workload);
   const snapshot = store.get();
   const existing = get(snapshot.tasks, input.id);
   const sourceIdeaId = !input.id ? input.ideaId : null;
@@ -234,7 +244,8 @@ function saveTask(store, input, { confirm = false } = {}) {
       ...previous, ...input,
       id: input.id || identifier(), title: nameRequired(input.title ?? source?.title, "任务名称"),
       parentId: input.parentId || null, themeId: input.themeId || null, description: input.description ?? source?.body ?? "",
-      status, due: input.due || "", assignee: input.assignee || "本人",
+      status, due: input.due || "", workload: input.workload === undefined ? previous?.workload ?? null : input.workload,
+      assignee: input.assignee || "本人",
       priority: Boolean(input.priority), prerequisites: [...new Set(input.prerequisites || [])],
       updates: mergeUpdates(previous?.updates, input.updates),
       guidance: normalizeGuidance(previous?.guidance, input.guidance || previous?.guidance),
@@ -401,6 +412,7 @@ function validateBackup(data) {
   });
   data.tasks.forEach((entry) => {
     nameRequired(entry.title, "任务名称");
+    validateWorkload(entry.workload);
     if (entry.prerequisites != null && !Array.isArray(entry.prerequisites)) throw new Error("前置任务格式无效");
     validateTask(data, { ...entry, prerequisites: entry.prerequisites || [] }, null);
   });

@@ -1,5 +1,5 @@
-import { hasWorkspaceControl } from "./workspace-tools.js?v=v1.2.0";
-import { taskReminderGuidance } from "./task-reminders.js?v=v1.2.0";
+import { hasWorkspaceControl } from "./workspace-tools.js?v=v1.3.0";
+import { taskReminderGuidance } from "./task-reminders.js?v=v1.3.0";
 
 const styles = {
   direct: "先给结论，简洁直接。",

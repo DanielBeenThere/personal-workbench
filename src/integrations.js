@@ -1,4 +1,4 @@
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.2.0";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.3.0";
 
 export { createRemoteAdapters };
 

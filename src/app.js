@@ -1,9 +1,9 @@
-import {api,cloudWorkspace,localDay,openDeadlines,assignees as people} from './domain.js?v=v1.2.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.2.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.2.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.2.0';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.2.0';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.2.0';
+import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.3.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.3.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.3.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.3.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.3.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.3.0';
 
 const app = document.querySelector('#app');
 // iPadOS can report a Mac platform when requesting the desktop site.
@@ -232,6 +232,16 @@ function taskForm(task) {
   ${checkbox('标为重点任务','priority',task.priority)}
   ${area('任务描述（可选）','description',task.description,'rows="3"')}
   ${dateField(task.due)}
+  <div class="field">
+   <span id="task-workload-label">预计工作量</span>
+   <div class="task-workload" role="group" aria-labelledby="task-workload-label">
+    <input name="workloadAmount" type="number" inputmode="decimal" step="any" placeholder="输入数字" aria-label="工作量数字" value="${esc(task.workload?.amount)}">
+    <span class="workload-unit-control">
+     <select name="workloadUnit" aria-label="工作量单位">${option('','选择单位',task.workload?.unit||'')}${workloadUnits.map(unit=>option(unit,unit,task.workload?.unit)).join('')}</select>
+     ${icon('chevron')}
+    </span>
+   </div>
+  </div>
   ${taskSelect('所属主题','themeId',themes.find(t=>t.id===(task.themeId||''))?.name||'未归类',themes.map(t=>option(t.id,t.name,task.themeId||'')).join(''))}
   ${taskSelect('上级任务','parentId',parents.find(t=>t.id===task.parentId)?.title||'无上级 · 作为一级任务',option('','无上级 · 作为一级任务',task.parentId||'')+parents.map(t=>option(t.id,t.title,task.parentId)).join(''))}
   ${taskSelect('前置任务','prerequisites',data.tasks.find(t=>selectedPrerequisites.has(t.id))?.title||'关联前置任务',option('','关联前置任务',[...selectedPrerequisites][0]||'')+themes.map(theme=>`<optgroup label="${esc(theme.name)}">${data.tasks.filter(t=>(t.themeId||'')===theme.id).flatMap(t=>t.parentId?[]:[t,...data.tasks.filter(c=>c.parentId===t.id)]).filter(t=>t.id!==task.id).map(t=>option(t.id,(t.parentId?'　':'')+t.title,[...selectedPrerequisites][0],wouldCycle(t.id))).join('')}</optgroup>`).join(''))}
@@ -630,7 +640,10 @@ function applyTaskFields(form) {
  const oldTheme=item.themeId;
  const prerequisites=values.prerequisites?[values.prerequisites]:[];
  if((item.prerequisites||[])[0]===values.prerequisites)prerequisites.push(...item.prerequisites.slice(1));
- Object.assign(item,{title:values.title,description:values.description,themeId:values.themeId||null,parentId:values.parentId||null,due:values.due,status:values.status,assignee:values.assignee===customAssignee?(values.assigneeCustom?.trim()||customAssignee):values.assignee,priority:!!values.priority,prerequisites});
+ const workload=values.workloadAmount||values.workloadUnit
+  ?{amount:values.workloadAmount===''?null:Number(values.workloadAmount),unit:values.workloadUnit}
+  :null;
+ Object.assign(item,{title:values.title,description:values.description,themeId:values.themeId||null,parentId:values.parentId||null,due:values.due,workload,status:values.status,assignee:values.assignee===customAssignee?(values.assigneeCustom?.trim()||customAssignee):values.assignee,priority:!!values.priority,prerequisites});
  if(oldTheme!==item.themeId&&item.parentId&&!state().tasks.some(t=>t.id===item.parentId&&(t.themeId||null)===item.themeId))item.parentId=null;
  return item;
 }
