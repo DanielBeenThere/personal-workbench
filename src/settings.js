@@ -1,15 +1,15 @@
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.3.2';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.3.2';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.3.2';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.3.2';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.3.2';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.3.2';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.3.2';
-import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.3.2';
-import {assignmentLabel} from './agent-preview.js?v=v1.3.2';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.3.1';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.3.1';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.3.1';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.3.1';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.3.1';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.3.1';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.3.1';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.3.1';
+import {assignmentLabel} from './agent-preview.js?v=v1.3.1';
 export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
 export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
-import {releaseLog,releases} from './releases.js?v=v1.3.2';
+import {releaseLog,releases} from './releases.js?v=v1.3.1';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
