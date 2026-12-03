@@ -1,7 +1,7 @@
-import { makeDemoContent } from "./demo-content.js?v=v1.3.1";
-import { parseLegacyBoard } from "./legacy-board.js?v=v1.3.1";
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.3.1";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.3.1";
+import { makeDemoContent } from "./demo-content.js?v=v1.3.2";
+import { parseLegacyBoard } from "./legacy-board.js?v=v1.3.2";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.3.2";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.3.2";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
 export const workloadUnits = ["小时", "天", "周", "月"];
