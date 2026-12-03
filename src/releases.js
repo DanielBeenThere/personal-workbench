@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  { version: "v1.3.3", date: "2026-12-03", bump: "patch", changes: ["页面重新加载后，同一账号可回到最近 30 分钟内查看的常用页面或任务。"] },
   { version: "v1.3.2", date: "2026-12-03", bump: "patch", changes: ["优化手机桌面启动，支持该能力的浏览器会优先恢复已打开的工作台。"] },
   { version: "v1.3.1", date: "2026-12-02", bump: "patch", changes: ["修复小助手与已授权外部 Agent 编辑任务下一步指导时，无法使用完整指导字段的问题。", "指导内容原样保存时保留原版本，避免重复执行。"] },
   { version: "v1.3.0", date: "2026-12-02", bump: "minor", changes: ["编辑任务可填写预计工作量，支持小时、天、周和月。", "小助手和已授权的外部 Agent 可读取、修改或清空预计工作量。"] },

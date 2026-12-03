@@ -1,9 +1,9 @@
-import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.3.2';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.3.2';
-import {searchWorkspace} from './workspace-search.js?v=v1.3.2';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.3.2';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.3.2';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.3.2';
+import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.3.3';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.3.3';
+import {searchWorkspace} from './workspace-search.js?v=v1.3.3';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.3.3';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.3.3';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.3.3';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -434,10 +434,54 @@ function toggleMobileSidebar(){
   focusTarget?.focus({preventScroll:true});
 }
 
+const resumablePages=['today','deadlines','themes','ideas','done'];
+const lastViewAge=30*60*1000;
+let viewAccount=null;
+let savedView='';
+function resumeCloudView(data,leaving=false){
+ const account=data.session&&cloudWorkspace?.getAccountId();
+ if(!account){
+  viewAccount=null;
+  savedView='';
+  return;
+ }
+ const key='personal-workbench:last-view:'+account;
+ try{
+  if(viewAccount!==account){
+   viewAccount=account;
+   savedView='';
+   const url=new URL(location.href);
+   url.searchParams.delete('cloud');
+   if(url.search||url.hash)return;
+   const previous=JSON.parse(localStorage.getItem(key)||'null');
+   if(!resumablePages.includes(previous?.page)||!(Date.now()-previous.at<lastViewAge))return;
+   const theme=data.themes.find(item=>item.id===previous.themeId&&item.status!=='已完成');
+   const task=data.tasks.find(item=>item.id===previous.taskId);
+   Object.assign(ui,{page:previous.page,section:'',themeId:theme?.id||null,
+    mobileTree:previous.page==='themes'&&previous.mobileTree&&(Boolean(theme)||previous.themeId===null),
+    defaultTheme:true,dialog:task?{kind:'task',item:structuredClone(task)}:null});
+  }
+  if(ui.section||!resumablePages.includes(ui.page))return;
+  const view={page:ui.page,themeId:ui.themeId,mobileTree:ui.mobileTree,
+   taskId:ui.dialog?.kind==='task'?ui.dialog.item.id||null:null};
+  const fingerprint=JSON.stringify(view);
+  if(leaving||fingerprint!==savedView){
+   localStorage.setItem(key,JSON.stringify({...view,at:Date.now()}));
+   savedView=fingerprint;
+  }
+ }catch{
+  // The workbench still opens normally if browser storage is unavailable.
+ }
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden)resumeCloudView(state(),true);
+});
+
 function render(origin) {
   lastRenderedDay=localDay();
   const data=state();
   syncAssistantSession(ui,data);
+  resumeCloudView(data);
   document.documentElement.dataset.theme=data.session&&data.settings.appearance==='warm'?'warm':'cool';
   const previousWorkspace=app.querySelector('.workspace');
   if(renderedView)viewPositions.set(renderedView,window.scrollY);
