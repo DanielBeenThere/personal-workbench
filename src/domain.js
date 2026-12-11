@@ -1,7 +1,8 @@
-import { makeDemoContent } from "./demo-content.js?v=v1.3.3";
-import { parseLegacyBoard } from "./legacy-board.js?v=v1.3.3";
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.3.3";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.3.3";
+import { makeDemoContent } from "./demo-content.js?v=v1.4.0";
+import { parseLegacyBoard } from "./legacy-board.js?v=v1.4.0";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.4.0";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.4.0";
+import { finishPlan, validatePlanningBackup } from "./planner.js?v=v1.4.0";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
 export const workloadUnits = ["小时", "天", "周", "月"];
@@ -396,6 +397,7 @@ function exportData(state) {
   return {
     schemaVersion: 1, exportedAt: timestamp(), groups: state.groups, themes: state.themes,
     tasks: state.tasks, ideas: state.ideas, completions: state.completions || [],
+    ...(state.settings.planning ? { planning: state.settings.planning } : {}),
   };
 }
 
@@ -417,6 +419,7 @@ function validateBackup(data) {
     if (entry.prerequisites != null && !Array.isArray(entry.prerequisites)) throw new Error("前置任务格式无效");
     validateTask(data, { ...entry, prerequisites: entry.prerequisites || [] }, null);
   });
+  if (Object.hasOwn(data, "planning")) validatePlanningBackup(data.planning);
   return data;
 }
 
@@ -453,6 +456,13 @@ export function createApi({ storage = globalThis.localStorage, key = storageKey,
       },
       today: () => todayFocus(snapshot()),
     },
+    finishPlannedTask(seriesId, date, outcome, extras) {
+      return store.update(state => finishPlan(state, seriesId, date, outcome, (task, status, confirm) => {
+        const draftStore = { get: () => state, update: edit => edit(state) };
+        const result = saveTask(draftStore, { ...task, status }, { confirm });
+        if (!result.ok) throw new Error("原任务还有未完成的二级任务，请确认后再完成。");
+      }, extras));
+    },
     themes: {
       save: (theme, options) => saveTheme(store, theme, options),
       remove(id) {
@@ -470,6 +480,8 @@ export function createApi({ storage = globalThis.localStorage, key = storageKey,
         return store.update((state) => {
           for (const key of ["groups", "themes", "tasks", "ideas", "completions"]) state[key] = data[key];
           state.agentClaims = [];
+          if (data.planning) state.settings.planning = data.planning;
+          else delete state.settings.planning;
           return { tasks: state.tasks.length, ideas: state.ideas.length };
         });
       },

@@ -1,0 +1,576 @@
+import { addCalendarDays } from "./date-utils.js?v=v1.4.0";
+import {
+  dayPlan, overduePlanDays, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
+  resolvedReward, rewardBalances, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
+} from "./planner.js?v=v1.4.0";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.4.0";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.4.0";
+
+const kinds = Object.entries(planKinds);
+const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
+const shortWeekday = new Intl.DateTimeFormat("zh-CN", { weekday: "short", timeZone: "UTC" });
+const clock = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+const shortDay = day => `${Number(day.slice(5, 7))} 月 ${Number(day.slice(8))} 日`;
+const rewardValue = reward => reward.mode === "quantity" ? `${reward.amount} ${reward.unit}` : reward.name;
+const rewardText = reward => reward.mode === "quantity" ? `${reward.name} · ${rewardValue(reward)}` : reward.name || "无奖励";
+const fullDate = day => `${day.slice(0,4)}年${Number(day.slice(5,7))}月${Number(day.slice(8))}日`;
+function groupBy(items, keyOf) {
+  const groups = new Map();
+  for (const item of items) {
+    const key = keyOf(item);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(item);
+  }
+  return groups;
+}
+const gift = () => rewardIcon("softGift", 26);
+const filters = [["all", "全部"], ["earn", "获得"], ["use", "使用"]];
+const rewardPages = { history: "获取明细", types: "设置奖励类型", defaults: "设置默认奖励" };
+
+export function configurePlanner(h, { localDay, render, notify, complete, app }) {
+  const { ui, state, api, esc, button, primary, field, select, option, toolbar, empty, makeId } = h;
+  let planObserver, dialogObserver;
+  const tab = (page, label) => button(label, "plan-tab", ui.page === page ? "selected" : "",
+    `data-value="${page}" aria-pressed="${ui.page === page}"`);
+  const tabs = () => `<nav class="plan-tabs" aria-label="今日重点视图">${tab("today", "每日计划")}${tab("deadlines", "截止日期")}</nav>`;
+  const sourceName = (data, taskId) => data.tasks.find(task => task.id === taskId)?.title;
+  const cardAttrs = card => `data-id="${esc(card.seriesId)}" data-parent="${esc(card.date)}"`;
+  const rewardMark = reward => rewardIcon(reward.icon || "gift", 17);
+  const subtitle = (reward, settled = false) => reward.mode === "none"
+    ? '<span class="plan-no-reward">无奖励</span>'
+    : `<span class="plan-prize${settled ? ' earned' : ''}"><span class="ticket-icon">${settled ? rewardIcon("check",19) : rewardMark(reward)}</span>
+      ${reward.mode === "quantity" ? `<strong>+${esc(reward.amount)}</strong><small>${esc(reward.unit)}${esc(reward.name)}</small>` : `<strong>${esc(reward.name)}</strong>`}</span>`;
+
+  function planCard(data, plan, card, date, today) {
+    if (!card.seriesId) return `<div class="plan-slot">${button(`<span class="plan-slot-plus">${rewardIcon("plus",16)}</span> 添加${planKinds[card.kind]}`, "plan-add", "plan-slot-add",
+      `data-parent="${date}" data-id="${card.slot}" data-value="${card.kind}"`)}${button("−", "plan-slot-remove", "plan-slot-remove",
+      `data-parent="${date}" data-id="${card.slot}" aria-label="移除空白${planKinds[card.kind]}位"`)}</div>`;
+    const reward = card.earned || resolvedReward(plan, card.kind, card.reward);
+    const attributes = cardAttrs(card);
+    const path = card.path ?? plannedTaskPath(data,card.taskId);
+    const done = Boolean(card.settledAt);
+    return `<article class="plan-ticket ${done ? 'is-settled' : ''}" data-plan-series="${esc(card.seriesId)}">
+      <header><div><h3>${esc(card.title)}</h3>
+      ${path.length ? `<p class="plan-task-path">${path.map(esc).join(' <span aria-hidden="true">›</span> ')}</p>` : ""}</div>
+      ${done ? `<span class="plan-complete-label">${rewardIcon("check",15)}已完成</span>` :
+        `<span class="plan-kind-tag">${planKinds[card.kind]}</span>`}</header>
+      ${!done && card.repeat?.frequency !== "never" ? `<small class="plan-repeat-label">${repeatOptions[card.repeat.frequency]}重复</small>` : ""}
+      ${done && card.outcome==="schedule" ? '<small class="plan-repeat-label">原任务进行中 · 已安排收尾</small>' :
+        done && card.outcome==="continue" ? '<small class="plan-repeat-label">原任务进行中</small>' : ""}
+      ${done && reward.mode==="none" ? '' : subtitle(reward, done)}
+      <div class="plan-card-actions">${card.settledAt
+        ? (card.outcome === "pending" ? button("确认整项任务", "plan-outcome", "soft", attributes) : "")
+        : button("编辑任务", "plan-edit", "", attributes) + button("删除任务", "plan-delete", "", attributes) +
+          (date <= today ? button("完成", "plan-complete", "primary", attributes) : "")}</div>
+    </article>`;
+  }
+
+  function dateGroup(data, plan, date, today, cards) {
+    const late = date < today;
+    return `<section class="plan-day" data-plan-date="${date}" aria-labelledby="plan-${date}">
+      <header class="plan-day-heading"><div class="plan-date-caption">
+        <h2 id="plan-${date}"><time datetime="${date}">${fullDate(date)}</time></h2>
+        <small>${shortWeekday.format(new Date(date))}${date === today ? ' · 今天' : ''}</small>
+        ${late ? '<strong class="plan-date-overdue">逾期</strong>' : ""}</div></header>
+      <div class="plan-day-cards">${cards.map(card => planCard(data,plan,card,date,today)).join("")}</div>
+      <footer>${button(rewardIcon("plus",15) + " 添加任务","plan-add","plan-add-day",`data-parent="${date}"`)}</footer></section>`;
+  }
+
+  function todayView(data) {
+    const today = localDay();
+    const start = ui.planStart > today ? ui.planStart : today;
+    const plan = planning(data);
+    const earned = rewardBalances(plan, today);
+    const heroIcon = earned[0]?.icon || "game";
+    const earnedMarkup = earned.length ? earned.map(item => item.mode==="quantity"
+      ? `<div class="earned-value"><strong>+${esc(item.amount)}</strong><small>${esc(item.unit)}${esc(item.name)}</small></div>`
+      : `<div class="earned-once"><span aria-hidden="true">✦</span> ${esc(item.name)}</div>`).join("")
+      : '<p class="earned-empty">今天的第一份奖励，等你来领。</p>';
+    const pending = Object.values(plan.settled).filter(card => card.outcome === "pending" && card.date < today);
+    const overdue = [...overduePlanDays(data,today)].map(([date,cards])=>dateGroup(data,plan,date,today,cards)).join("");
+    const dates = Array.from({ length: ui.planDays || 7 }, (_, i) => {
+      const date = addCalendarDays(start, i);
+      return dateGroup(data,plan,date,today,dayPlan(data,date));
+    }).join("");
+    return `${toolbar("今日重点")}<div class="daily-planner">${tabs()}
+      <section class="earned-hero"><div><h2>今日已赚取奖励</h2><div class="earned-values">${earnedMarkup}</div></div>
+      ${earnedArtwork(heroIcon)}</section>
+      ${pending.map(card => button(`确认整项任务 · ${esc(card.title)}`, "plan-outcome", "pending-plan-outcome", cardAttrs(card))).join("")}
+      ${overdue}${dates}<div data-planner-tail><button type="button" class="button" data-action="plan-more">加载接下来 7 天</button></div></div>`;
+  }
+
+  function rewardHistory(plan) {
+    const current = ui.rewardFilter || "all";
+    const all = plan.ledger.filter(entry => current === "all" || entry.action === current)
+      .sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
+    const days = groupBy(all, entry => entry.date);
+    const limit = ui.rewardHistoryDays || 7;
+    let year;
+    const groups = [...days].slice(0, limit).map(([date, entries]) => {
+      const nextYear=date.slice(0,4);
+      const heading=year===nextYear?"":`<h2 class="deadline-year">${nextYear} 年</h2>`;
+      year=nextYear;
+      return `${heading}<section class="reward-history-day"><header><h2><time datetime="${date}">${shortDay(date)}</time></h2>
+        <small>${shortWeekday.format(new Date(date))}</small></header><div class="reward-records">
+      ${entries.map(entry => {
+        const isEarn = entry.action === "earn";
+        const reward = entry.reward;
+        return `<article class="${isEarn?"reward-earned":""}"><span class="reward-entry-icon">${rewardIcon(isEarn?"plus":"arrow",17)}</span>
+          <div><strong>${isEarn ? "获得" : "使用"} ${esc(reward.name)}</strong><small>${isEarn ? esc(entry.taskTitle) : "奖励中心"}</small></div>
+          <div>${reward.mode === "quantity" ? `<strong>${isEarn ? "+" : "−"}${esc(rewardValue(reward))}</strong>` : ""}
+          <time datetime="${esc(entry.at)}">${Number.isFinite(Date.parse(entry.at)) ? clock.format(new Date(entry.at)) : ""}</time></div></article>`;
+      }).join("")}</div></section>`;
+    }).join("");
+    return `<nav class="plan-tabs" aria-label="奖励明细视图">${filters.map(([id, label]) => button(label, "reward-filter", id === current ? "selected" : "",
+      `data-value="${id}" aria-pressed="${id === current}"`)).join("")}</nav>${groups || empty("暂无奖励记录。")}
+      ${days.size > limit ? '<div data-planner-tail><button type="button" class="button" data-action="reward-history-more">加载更多明细</button></div>' : ""}`;
+  }
+
+  function rewardDefaults(plan) {
+    return `<form class="editor planner-form" data-form="reward-defaults">${kinds.filter(([kind]) => kind !== "none").map(([kind, label]) => {
+      const actual = plan.defaults[kind], name = `${kind}Amount`;
+      const type = plan.types.find(type => type.id === actual.typeId);
+      return `<section class="reward-default-card">
+        ${select(label, kind, option("", "无奖励", actual.typeId || "") + plan.types.map(type => option(type.id, type.name, actual.typeId)).join(""), `data-default-kind="${kind}"`)}
+        <label class="field reward-measure" ${type ? "" : "hidden"}><span>数量 <i data-reward-unit>${esc(type?.unit)}</i></span>
+        <input type="number" name="${name}" value="${esc(actual.amount ?? "")}" step="0.001" min="0.001" max="999999999.999" inputmode="decimal" ${type ? "required" : "disabled"}></label>
+      </section>`;
+    }).join("")}<footer>${primary("保存默认奖励")}</footer></form>`;
+  }
+
+  function rewardsView(data) {
+    const plan = planning(data);
+    const page = ui.rewardPage;
+    if (page) {
+      let body;
+      if (page === "history") body = rewardHistory(plan);
+      if (page === "types") body = `<div class="reward-new">${button(rewardIcon("plus",16)+" 新增奖励类型", "reward-type", "primary")}</div>
+        <div class="reward-types">${plan.types.map(type => `<article>${button(
+          `<span class="reward-entry-icon">${rewardIcon(type.icon)}</span><span><strong>${esc(type.name)}</strong><small>单位 · ${esc(type.unit)}</small></span>${rewardIcon("right",17)}`,
+          "reward-type","reward-type-button",`data-id="${esc(type.id)}" aria-label="编辑奖励类型 ${esc(type.name)}"`)}</article>`).join("")}</div>`;
+      if (page === "defaults") body = rewardDefaults(plan);
+      return `${toolbar(rewardPages[page])}<div class="reward-content">${body}</div>`;
+    }
+    const balances = rewardBalances(plan);
+    return `${toolbar("奖励中心")}<div class="reward-content">
+      <section class="reward-wallet"><h2>可用奖励</h2>
+      ${balances.length ? balances.map(reward => `<article class="wallet-card ${reward.mode === 'quantity' ? 'quantity' : 'one-off'}">
+        ${reward.mode === "quantity" ? walletArtwork(reward.icon || "gift") : ""}
+        <div class="wallet-copy"><h3>${esc(reward.name)}</h3>
+        ${reward.mode === "quantity" ? `<p><strong>${esc(reward.amount)}</strong> <span>${esc(reward.unit)}</span></p>` : ""}</div>
+        ${button(gift(), "reward-use", "reward-gift-button", `data-value="${esc(reward.key)}" aria-label="使用${esc(reward.name)}" title="使用奖励"`)}</article>`).join("")
+        : `<div class="wallet-empty">${rewardIcon("gift", 30)}<p>完成每日计划，就能在这里领取和使用奖励。</p></div>`}</section>
+      <div class="reward-shortcuts">${Object.entries(rewardPages).map(([id, label]) => button(
+        `<span>${rewardIcon({ history:"list", types:"layers", defaults:"sliders" }[id])} ${label}</span>${rewardIcon("right", 17)}`,
+        "reward-page", "", `data-value="${id}"`)).join("")}</div></div>`;
+  }
+
+  const footer = (main, label = "取消") => `<footer class="plan-dialog-actions">${label ? button(label, "close-dialog") : ""}${main}</footer>`;
+  const dialog = (view, values = {}, parent = null) => {
+    ui.dialog = { kind:"planner", view, ...values, parent };
+    render();
+  };
+  const update = edit => api.store.update(draft => {
+    if (!draft.session) throw new Error("请先登录工作台。");
+    return edit(draft);
+  });
+  const stop = () => { ui.dialog = null; render(); };
+  const backTo = current => { ui.dialog = current.parent; render(); };
+  const model = (title, content, variant = "") => ({ title, content, variant });
+
+  function taskPicker(data) {
+    const matched = selectableTasks(data);
+    const records = groupBy(matched, task => task.themeId || null);
+    const ordered = [...data.themes.map(theme => theme.id), null];
+    const actualGroups = [...new Set([...ordered, ...records.keys()])];
+    return actualGroups.map(themeId => {
+      const tasks = records.get(themeId);
+      if (!tasks?.length) return "";
+      const theme = data.themes.find(theme => theme.id === themeId)?.name || "未归类项目";
+      const parentIds = new Set(tasks.map(task => task.parentId || task.id));
+      const rows = data.tasks.filter(task => parentIds.has(task.id)).map(parent => {
+        const children = tasks.filter(task => task.parentId === parent.id);
+        const choice = task => button(`<span>${esc(task.title)}</span>${rewardIcon("right", 16)}`, "plan-task-select", "picker-task",
+          `data-id="${esc(task.id)}" data-search="${esc([theme, parent.title, task.title, task.description || ""].join(" ").toLowerCase())}"`);
+        return children.length
+          ? `<div class="picker-parent"><strong>${esc(parent.title)}</strong>${children.map(choice).join("")}</div>`
+          : choice(parent);
+      }).join("");
+      return `<section class="picker-group"><h3>${esc(theme)}</h3>${rows}</section>`;
+    }).join("") || empty("暂无可安排的任务。");
+  }
+
+  function planEdit(data, d) {
+    const item = d.edit;
+    const plan = planning(data);
+    const selected = resolvedReward(plan, item.kind, item.reward);
+    const repeats = item.repeat.frequency !== "never";
+    const endDate = d.endMode === "date" ? item.repeat.until : "";
+    const sameRepeat = d.card?.repeat.frequency === item.repeat.frequency && d.card.repeat.until === endDate;
+    const movesOnce = repeats && sameRepeat && d.card.date !== item.date;
+    return `<form class="editor planner-form" data-form="plan-edit">
+      ${field("计划日期", "date", item.date, "date", `required min="${d.minDate}" data-plan-setting`)}
+      ${movesOnce ? '<p class="plan-form-date">改日期只移动这一次。原来的重复安排会保留。</p>' : ""}
+      ${select("任务类型", "kind", kinds.map(([id, label]) => option(id, label, item.kind)).join(""), 'data-plan-setting')}
+      <div class="field"><span>任务内容</span>${button(`<span>${esc(sourceName(data, item.taskId) || "从任务清单选择")}</span>${rewardIcon("right", 16)}`, "plan-task-picker", "plan-field-button")}</div>
+      <div class="field"><span>奖励</span>${item.kind === "none" ? '<span class="plan-static-control">无奖励</span>' : button(
+        `<span>${esc(rewardText(selected))}</span>${rewardIcon("right", 16)}`, "plan-reward-picker", "plan-field-button")}</div>
+      ${select("重复", "frequency", Object.entries(repeatOptions).map(([id, label]) => option(id, label, item.repeat.frequency)).join(""), 'data-plan-setting')}
+      ${repeats ? select("结束时间", "endMode", option("forever","无结束日期",d.endMode) + option("date","重复至指定日期",d.endMode), 'data-plan-setting') : ""}
+      ${repeats && d.endMode === "date" ? field("重复至", "until", item.repeat.until, "date", `required min="${esc(movesOnce ? d.card.date : item.date)}" data-plan-setting`) : ""}
+      ${footer(primary("保存任务"))}</form>`;
+  }
+
+  function rewardPicker(plan, d) {
+    const draft = d.reward;
+    const choice = (key,label,html="", glyph="") => `<label class="reward-choice"><span><input type="radio" name="choice" value="${esc(key)}" ${draft.key === key ? 'checked' : ''} data-pick-reward>${glyph}<span>${esc(label)}</span></span>${html}</label>`;
+    const selectedType = plan.types.find(type => type.id === draft.key);
+    return `<form class="editor planner-form" data-form="plan-reward">
+      <div class="reward-choices">${choice("default", "使用默认奖励", `<small>${esc(rewardText(resolvedReward(plan, d.parent.edit.kind)))}</small>`)}
+      ${plan.types.map(type => choice(type.id, type.name, type.id === selectedType?.id
+        ? `<span class="reward-inline"><input name="amount" value="${esc(draft.amount)}" type="number" min="0.001" max="999999999.999" step="0.001" inputmode="decimal" aria-label="奖励数量" required><small>${esc(type.unit)}</small></span>` : "", rewardIcon(type.icon, 17))).join("")}
+      ${choice("custom", "其他奖励", draft.key === "custom" ? `<input name="custom" value="${esc(draft.custom)}" maxlength="100" aria-label="其他奖励内容" placeholder="输入奖励" required>` : "")}
+      ${choice("none", "无奖励")}</div>${footer(primary("确认奖励"))}</form>`;
+  }
+
+  function receipt(d) {
+    const { entry, view } = d;
+    const isEarn = view === "earned";
+    return model(isEarn ? "奖励已到账" : "奖励已使用",
+      `<div class="reward-receipt" role="status"><span class="reward-burst">${gift()}${Array.from({length:8}, (_, index) =>
+        `<i style="--i:${index}" aria-hidden="true">✦</i>`).join("")}</span><strong>${esc(rewardText(entry.reward))}</strong>
+        ${d.remaining == null ? "" : `<p>剩余 ${esc(d.remaining)} ${esc(entry.reward.unit)}</p>`}</div>`
+      + footer(button(isEarn ? "继续" : "完成", isEarn ? "plan-receipt-next" : "reward-receipt-done", "primary"), ""), "reward-receipt-dialog");
+  }
+
+  function dialogView(data, d) {
+    const plan = planning(data);
+    const card = d.card;
+    if (d.view === "edit") return model(card ? "编辑任务内容" : "添加任务内容", planEdit(data, d));
+    if (d.view === "pick-task") return model("从任务清单选择", `<div class="field"><span>搜索</span><input type="search" data-plan-task-search placeholder="搜索任务或主题" aria-label="搜索任务或主题"></div>
+      <div class="planner-picker">${taskPicker(data)}</div><p class="empty" data-plan-no-match hidden>找不到匹配任务。</p>`);
+    if (d.view === "pick-reward") return model("选择奖励", rewardPicker(plan, d), "reward-picker-sheet");
+    if (d.view === "delete") return model("删除当天的任务？", `<p>${esc(card.title)}</p><p class="muted">任务清单里的原任务会保留。</p>
+      ${footer(button("确认删除", "plan-delete-confirm", "primary"))}`, "plan-confirm");
+    if (d.view === "confirm") return model(card.date < localDay() ? "完成逾期计划？" : "完成今日计划？", `<p>${esc(card.title)}</p>
+      ${card.date < localDay() ? `<p class="muted">计划日期 ${fullDate(card.date)}</p>` : ""}
+      <div class="plan-confirm-prize">${subtitle(resolvedReward(plan, card.kind, card.reward))}</div>
+      ${footer(button("确认完成", "plan-earn", "primary"))}`, "plan-confirm");
+    if (d.view === "outcome") {
+      const source = data.tasks.find(task => task.id === card.taskId);
+      const children = data.tasks.filter(task => task.parentId === card.taskId && task.status !== "已完成");
+      return model("整项任务也完成了吗？", `<p>${esc(card.title)}</p>
+        ${!source ? '<p class="muted">原任务已移除，当天已获得的奖励仍保留。</p>' : ""}
+        ${children.length ? `<p class="muted">确认完成后，以下未完成的二级任务将升为同主题一级任务。</p><ul>${children.map(task => `<li>${esc(task.title)}</li>`).join("")}</ul>` : ""}
+        <div class="plan-outcome-actions">${source
+          ? button("是，标记为已完成", "plan-source-complete", "primary") + (source.status === "已完成" ? "" :
+            button("否，遗留收尾工作", "plan-reschedule") + button("否，保留进行中", "plan-source-continue", "text-button"))
+          : button("知道了", "plan-source-continue", "primary")}</div>`, "plan-confirm");
+    }
+    if (d.view === "reschedule") {
+      const first = addCalendarDays(localDay() > card.date ? localDay() : card.date, 1);
+      return model("安排收尾工作", `<div class="reschedule-dates" data-reschedule-dates>
+        ${scheduleDates(data, first, 0, d.limit || 7)}
+        <button type="button" class="button" data-action="plan-reschedule-more">加载接下来 7 天</button></div>`);
+    }
+    if (d.view === "reschedule-kind") return model("选择收尾任务类型", `<p class="muted">${esc(shortDay(d.nextDate))} · ${esc(card.title)}</p>
+      <div class="plan-outcome-actions">${kinds.map(([id, name]) => button(name, "plan-reschedule-save", "", `data-value="${id}"`)).join("")}</div>`);
+    if (d.view === "earned" || d.view === "used") return receipt(d);
+    if (d.view === "use") {
+      const reward = d.reward;
+      return model(reward.mode === "custom" ? "使用奖励" : "使用" + reward.name,
+        `<form class="editor planner-form" data-form="reward-use">
+          <p>${esc(reward.mode === "quantity" ? `可用 ${rewardValue(reward)}` : reward.name)}</p>
+          ${reward.mode === "quantity" ? `<label class="field"><span>使用数量</span><span class="use-quantity-control"><input name="amount" type="number"
+          value="${esc(d.amount)}" min="0.001" max="${reward.amount}" step="0.001" inputmode="decimal" required data-use-quantity><span>${esc(reward.unit)}</span></span></label>
+          <p class="reward-left">使用后剩余 <strong data-reward-remaining>${esc(rewardValue(reward))}</strong></p>` : ""}
+          ${footer(primary("确认使用"))}</form>`, reward.mode==="quantity" ? "reward-picker-sheet" : "plan-confirm");
+    }
+    if (d.view === "type") {
+      const item = d.type;
+      return model(item.id ? "编辑奖励类型" : "新增奖励类型", `<form class="editor planner-form" data-form="reward-type">
+        ${field("奖励名称", "name", item.name, "text", 'maxlength="40" required data-type-draft')}
+        ${field("单位", "unit", item.unit, "text", 'maxlength="12" required data-type-draft')}
+        <div class="field"><span>图标</span>${button(`<span>${rewardIcon(item.icon)} 选择图标</span>${rewardIcon("right", 16)}`, "reward-icons", "plan-field-button")}</div>
+        ${footer(primary("保存奖励类型"))}
+        ${item.id ? button("删除", "reward-type-delete", "danger reward-type-delete", 'aria-label="删除奖励类型"') : ""}</form>`);
+    }
+    if (d.view === "delete-type") return model("删除奖励类型？",
+      `<p>「${esc(d.type.name)}」将从奖励选项移除。引用它的默认奖励和未结算计划将改为无奖励。</p>
+      <p class="muted">已赚取的余额和获取明细会保留，余额仍可使用。</p>
+      ${footer(button("确认删除", "reward-type-delete-confirm", "primary"))}`, "plan-confirm");
+    if (d.view === "icons") return model("选择图标", `<div class="reward-icon-grid">${rewardIcons.map(([name, label]) => button(
+      rewardIcon(name, 24) + (d.selected === name ? '<span aria-hidden="true">✓</span>' : ""), "reward-icon-select", d.selected === name ? "selected" : "",
+      `data-value="${name}" aria-label="${label}" title="${label}" aria-pressed="${d.selected === name}"`)).join("")}</div>
+      ${footer(button("使用此图标", "reward-icon-save", "primary"), "返回")}`);
+  }
+
+  function scheduleDates(data, first, start, count) {
+    return Array.from({ length:count }, (_, i) => {
+      const date = addCalendarDays(first, start + i);
+      const counts = { large:0, medium:0, small:0, none:0 };
+      for (const card of dayPlan(data, date)) if (card.seriesId) counts[card.kind]++;
+      return button(`<span><strong>${shortDay(date)}</strong> <small>${weekday.format(new Date(date))}</small></span>
+        <small>大 ${counts.large} · 中 ${counts.medium} · 小 ${counts.small}${counts.none ? ` · 无奖励 ${counts.none}` : ""}</small>${rewardIcon("right",16)}`, "plan-reschedule-date",
+        "reschedule-date", `data-value="${date}"`);
+    }).join("");
+  }
+
+  function editDialog(date, card, kind = "large", slot = null) {
+    const edit = card ? { ...card, originalDate:card.date, repeat:{ ...card.repeat } } : {
+      date, kind, slot, taskId:"", reward:{ mode:"default" }, repeat:{ frequency:"never", until:"" },
+    };
+    const today=localDay();
+    dialog("edit", { card, edit, minDate:date < today ? date : today, endMode:edit.repeat.until ? "date" : "forever" });
+  }
+
+  function saveOutcome(d, outcome, extra = {}) {
+    const card = d.card;
+    const result = api.finishPlannedTask(card.seriesId, card.date, outcome, { ...extra, today:localDay() });
+    if (outcome === "finish" && result.outcome === "finish") {
+      ui.dialog = null;
+      complete({ title:card.title });
+    } else {
+      ui.dialog = null;
+      if(outcome==="schedule") prepareDay(extra.nextDate);
+      notify(outcome === "schedule" ? `已安排到 ${shortDay(extra.nextDate)}`
+        : sourceName(state(),card.taskId) ? "任务保留在任务清单中" : "当天奖励已保留");
+      if(outcome==="schedule"){
+        const followUp=dayPlan(state(),extra.nextDate).find(item=>item.taskId===card.taskId);
+        locateDay(extra.nextDate,followUp?.seriesId);
+      }
+    }
+  }
+
+  function prepareDay(date) {
+    if(!app.querySelector(`[data-plan-date="${CSS.escape(date)}"]`)){
+      ui.planStart=date;
+      ui.planDays=7;
+    }
+  }
+
+  function locateDay(date,seriesId) {
+    requestAnimationFrame(()=>{
+      const day=app.querySelector(`[data-plan-date="${CSS.escape(date)}"]`);
+      const card=seriesId&&day?.querySelector(`[data-plan-series="${CSS.escape(seriesId)}"]`);
+      const target=card||day?.querySelector(".plan-day-heading");
+      target?.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+      (card?.querySelector(".button")||day?.querySelector(".plan-add-day"))?.focus({preventScroll:true});
+    });
+  }
+
+  function action(action, target) {
+    const { id, parent:date, value } = target.dataset;
+    const data = state();
+    const d = ui.dialog;
+    const card = date && id && dayPlan(data, date).find(item => item.seriesId === id);
+    if (action === "plan-tab") { if (ui.page !== value) { ui.page = value; render(); } return; }
+    if (action === "plan-more") { ui.planDays = (ui.planDays || 7) + 7; render(); return; }
+    if (action === "plan-add") { editDialog(date,null,value || "large",id === undefined ? null : Number(id)); return; }
+    if (action === "plan-slot-remove") { update(draft => removeSlot(draft,date,Number(id))); render(); return; }
+    if (action === "plan-edit" && card) { editDialog(date,card); return; }
+    if (action === "plan-delete" && card) { dialog("delete",{card}); return; }
+    if (action === "plan-delete-confirm") { update(draft => removePlan(draft,d.card.seriesId,d.card.date)); stop(); return; }
+    if (action === "plan-task-picker") { dialog("pick-task",{},d); return; }
+    if (action === "plan-task-select") { d.parent.edit.taskId = id; backTo(d); return; }
+    if (action === "plan-reward-picker") {
+      const reward = d.edit.reward;
+      const key = reward.mode === "quantity" ? reward.typeId : reward.mode;
+      dialog("pick-reward",{reward:{ key, amount:reward.amount ?? "", custom:reward.name || "" }},d); return;
+    }
+    if (action === "plan-complete" && card) { dialog("confirm",{card}); return; }
+    if (action === "plan-earn") {
+      const record = update(draft => settlePlan(draft,d.card.seriesId,d.card.date,localDay()));
+      if (record.earned.mode === "none") dialog("outcome",{card:record});
+      else dialog("earned",{card:record,entry:{reward:record.earned}});
+      return;
+    }
+    if (action === "plan-receipt-next") { dialog("outcome",{card:d.card}); return; }
+    if (action === "plan-outcome" && card) { dialog("outcome",{card}); return; }
+    if (action === "plan-source-complete") { saveOutcome(d,"finish",{ confirmChildren:true }); return; }
+    if (action === "plan-source-continue") { saveOutcome(d,"continue"); return; }
+    if (action === "plan-reschedule") { dialog("reschedule",{card:d.card},d); return; }
+    if (action === "plan-reschedule-more") {
+      const count = d.limit || 7;
+      const first = addCalendarDays(localDay() > d.card.date ? localDay() : d.card.date, 1);
+      target.insertAdjacentHTML("beforebegin",scheduleDates(data,first,count,7));
+      d.limit = count + 7;
+      watchDialog();
+      return;
+    }
+    if (action === "plan-reschedule-date") { dialog("reschedule-kind",{ card:d.card, nextDate:value },d); return; }
+    if (action === "plan-reschedule-save") { saveOutcome(d,"schedule",{ nextDate:d.nextDate, kind:value }); return; }
+    if (action === "reward-page") { ui.rewardPage = value; ui.rewardFilter = "all"; ui.rewardHistoryDays = 7; render(); return; }
+    if (action === "reward-filter") { ui.rewardFilter = value; ui.rewardHistoryDays = 7; window.scrollTo(0,0); render(); return; }
+    if (action === "reward-history-more") { ui.rewardHistoryDays = (ui.rewardHistoryDays || 7) + 7; render(); return; }
+    if (action === "reward-type") {
+      const selected = id && planning(data).types.find(type => type.id === id);
+      dialog("type",{type:selected || { name:"", unit:"", icon:"gift" }}); return;
+    }
+    if (action === "reward-type-delete") {
+      const type=planning(data).types.find(type=>type.id===d.type.id);
+      if (type) dialog("delete-type",{type},d);
+      return;
+    }
+    if (action === "reward-type-delete-confirm") {
+      update(draft=>removeRewardType(draft,d.type.id));
+      ui.dialog=null;
+      notify("已删除奖励类型");
+      return;
+    }
+    if (action === "reward-icons") { dialog("icons",{selected:d.type.icon},d); return; }
+    if (action === "reward-icon-select") {
+      d.selected = value;
+      const grid = target.closest(".reward-icon-grid");
+      grid.querySelectorAll("button").forEach(node => {
+        const selected = node === target;
+        node.classList.toggle("selected",selected);
+        node.setAttribute("aria-pressed",String(selected));
+        node.innerHTML = rewardIcon(node.dataset.value,24) + (selected ? '<span aria-hidden="true">✓</span>' : "");
+      });
+      return;
+    }
+    if (action === "reward-icon-save") { d.parent.type.icon = d.selected; backTo(d); return; }
+    if (action === "reward-use") {
+      const reward = rewardBalances(planning(data)).find(item => item.key === value);
+      if (reward) dialog("use",{reward,amount:"",transactionId:makeId()});
+      return;
+    }
+    if (action === "reward-receipt-done") stop();
+  }
+
+  function submit(type, form) {
+    const values = Object.fromEntries(new FormData(form));
+    const d = ui.dialog;
+    if (type === "plan-edit") {
+      d.edit.date = values.date;
+      d.edit.repeat.until = d.endMode === "date" ? values.until || "" : "";
+      const moved=d.card && d.card.date!==d.edit.date;
+      const seriesId=update(draft => savePlan(draft,d.edit));
+      if(moved){
+        ui.dialog=null;
+        prepareDay(d.edit.date);
+        notify(`已改到 ${shortDay(d.edit.date)}`);
+        locateDay(d.edit.date,seriesId);
+      }else stop();
+    }
+    if (type === "plan-reward") {
+      const mode = values.choice;
+      d.parent.edit.reward = mode === "custom" ? { mode, name:values.custom.trim() }
+        : mode === "none" || mode === "default" ? { mode }
+        : { mode:"quantity", typeId:mode, amount:values.amount };
+      backTo(d);
+    }
+    if (type === "reward-type") {
+      update(draft => saveRewardType(draft,{ ...d.type, ...values }));
+      stop();
+    }
+    if (type === "reward-use") {
+      d.amount = values.amount || "";
+      const entry = update(draft => useReward(draft,d.reward.key,d.amount,localDay(),d.transactionId));
+      const remaining=d.reward.mode==="quantity"
+        ? rewardBalances(planning(state())).find(reward=>reward.key===d.reward.key)?.amount || 0 : null;
+      dialog("used",{entry,remaining});
+    }
+    if (type === "reward-defaults") {
+      update(draft => saveDefaultRewards(draft,Object.fromEntries(kinds.filter(([kind])=>kind !== "none").map(([kind])=>
+        [kind, values[kind] ? { mode:"quantity", typeId:values[kind], amount:values[kind+"Amount"] } : { mode:"none" }]))));
+      ui.rewardPage = "";
+      notify("已保存默认奖励");
+    }
+  }
+
+  function change(input) {
+    const d = ui.dialog;
+    if (input.matches("[data-plan-setting]")) {
+      const { name,value } = input;
+      if (name === "date") {
+        if(!input.validity.valid)return;
+        d.edit.date = value;
+      }
+      if (name === "kind") d.edit.kind = value;
+      if (name === "frequency") d.edit.repeat.frequency = value;
+      if (name === "endMode") d.endMode = value;
+      if (name === "until") {
+        d.edit.repeat.until = value;
+        if(!input.validity.valid)return;
+      }
+      render();
+      app.querySelector(`.planner-form [name="${name}"]`)?.focus({preventScroll:true});
+    }
+    if (input.matches("[data-pick-reward]")) {
+      const form = input.form;
+      const oldAmount = form.querySelector("[name=amount]")?.value;
+      if (oldAmount != null) d.reward.amount = oldAmount;
+      const oldCustom = form.querySelector("[name=custom]")?.value;
+      if (oldCustom != null) d.reward.custom = oldCustom;
+      if (planning(state()).types.some(type=>type.id===input.value) && d.reward.key !== input.value) d.reward.amount = "";
+      d.reward.key = input.value;
+      render();
+      app.querySelector(".reward-choices input:checked")?.focus({preventScroll:true});
+    }
+    if (input.matches("[data-default-kind]")) {
+      const type = planning(state()).types.find(type => type.id === input.value);
+      const measure = input.closest(".reward-default-card").querySelector(".reward-measure");
+      const amount = measure.querySelector("input");
+      measure.hidden = !type;
+      amount.disabled = !type;
+      amount.required = Boolean(type);
+      measure.querySelector("[data-reward-unit]").textContent = type?.unit || "";
+    }
+  }
+
+  function input(control) {
+    const d = ui.dialog;
+    if (control.matches("[data-type-draft]")) d.type[control.name] = control.value;
+    if (control.matches("[data-use-quantity]")) {
+      d.amount = control.value;
+      const balance = d.reward.amount;
+      const amount=Number(control.value);
+      const difference=Math.round((balance-amount)*1000)/1000;
+      control.form.querySelector("[data-reward-remaining]").textContent = amount > balance ? "超过可用余额"
+        : amount < 0 ? "请输入正数" : `${difference} ${d.reward.unit}`;
+    }
+    if (control.matches("[data-plan-task-search]")) {
+      const search = control.value.trim().toLowerCase();
+      const picker = app.querySelector(".planner-picker");
+      picker.querySelectorAll("[data-search]").forEach(node => {
+        node.hidden = !search.split(/\s+/).every(word => node.dataset.search.includes(word));
+      });
+      picker.querySelectorAll(".picker-parent,.picker-group").forEach(node => {
+        node.hidden = !node.querySelector(".picker-task:not([hidden])");
+      });
+      app.querySelector("[data-plan-no-match]").hidden = !search || Boolean(picker.querySelector(".picker-task:not([hidden])"));
+    }
+  }
+
+  function watchDialog() {
+    dialogObserver?.disconnect();
+    const list = app.querySelector(".dialog[role=dialog] [data-reschedule-dates]");
+    const tail = list?.querySelector("[data-action=plan-reschedule-more]");
+    if (!tail || !globalThis.IntersectionObserver) return;
+    dialogObserver = new IntersectionObserver(([entry]) => {
+      if (tail.isConnected && entry.isIntersecting) {
+        dialogObserver.disconnect();
+        action("plan-reschedule-more",tail);
+      }
+    },{root:list,rootMargin:"0px 0px 25px"});
+    dialogObserver.observe(tail);
+  }
+
+  function observe() {
+    planObserver?.disconnect();
+    watchDialog();
+    if (ui.dialog || ui.section || !globalThis.IntersectionObserver) return;
+    const tail = app.querySelector("[data-planner-tail] button");
+    if (!tail) return;
+    planObserver = new IntersectionObserver(([entry]) => {
+      if (tail.isConnected && entry.isIntersecting) {
+        planObserver.disconnect();
+        action(tail.dataset.action,tail);
+      }
+    },{ rootMargin:"0px 0px 40px" });
+    planObserver.observe(tail);
+  }
+  return { todayView, rewardsView, dialogView, tabs, action, submit, change, input, observe };
+}

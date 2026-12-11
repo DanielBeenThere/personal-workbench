@@ -518,3 +518,220 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 }
 .dropdown>label{font-size:13px;color:var(--sub);font-weight:650}
 .message-sources{margin:8px 0 0;padding-left:19px;font-size:12px}.message-sources a{color:var(--strong-accent)}
+
+.deadline-entries{display:grid;gap:8px}
+
+:root{
+ --plan-hero-base:radial-gradient(ellipse at 93% 8%,#5579c9a0,transparent 66%),linear-gradient(117deg,#183468 0%,#264c94 64%,#416db5 100%);
+ --plan-hero-border:#2f569b;--plan-hero-ink:#fff;--plan-hero-meta:#e4edff;
+ --plan-outline:#244d87;--plan-divider:#b9cbe2;--plan-prize-surface:#f0f5fc;
+ --plan-prize-bg:#e9f2ff;--plan-prize-ink:#164486;
+ --plan-done-surface:#edf6f8;--plan-done-border:#8db9c4;--plan-done-ink:#235665;
+ --wallet-base:radial-gradient(ellipse at 100% 0%,#e0d9ff 0%,transparent 61%),linear-gradient(120deg,#f0f6ff 0%,#e9f3ff 60%,#eef0ff 100%);
+ --wallet-border:#c9dcf8;--wallet-ink:#173e81;
+ --wallet-emblem:radial-gradient(circle at 33% 31%,#fff,#f3f6ff 52%,#deebff);--wallet-emblem-ink:#3564a8;--wallet-shadow:#4d6eaf28;
+ --wallet-ridge-back:linear-gradient(145deg,#d5e7fb65,#d4e2fa);--wallet-ridge-front:linear-gradient(98deg,#dce9fa70,#d4d8f6);
+ --wallet-star:#7197cc;--wallet-star-alt:#8f7db6;--wallet-star-dot:#8798cf;
+ --wallet-once:#fbf9ff;--wallet-once-border:#e4def2;
+ --reward-haze:#edf3ff;--reward-halo:#e6eafe;
+ --reward-gift-surface:#f2f7ff;--reward-gift-edge:#bfd5f3;--reward-gift-ink:#2c62a9;--reward-gift-shade:#2d549b16;
+ --reward-once-gift-surface:#f4f1fe;--reward-once-gift-edge:#e0d7f2;--reward-once-gift-ink:#635392;
+}
+:root[data-theme="warm"]{
+ --plan-hero-base:radial-gradient(ellipse at 93% 8%,#bc9555a0,transparent 66%),linear-gradient(117deg,#5c391d 0%,#79532f 64%,#94682d 100%);
+ --plan-hero-border:#876334;--plan-hero-ink:#fff9e9;--plan-hero-meta:#fff1d2;
+ --plan-outline:#79532f;--plan-divider:#dcc9a7;--plan-prize-surface:#faf3e5;
+ --plan-prize-bg:#fbebc7;--plan-prize-ink:#694116;
+ --plan-done-surface:#f1f1e2;--plan-done-border:#a8ad78;--plan-done-ink:#505a28;
+ --wallet-base:radial-gradient(ellipse at 100% 0%,#f5e8c3 0%,transparent 61%),linear-gradient(120deg,#fffaf0 0%,#faf3df 62%,#f8efdc 100%);
+ --wallet-border:#e5d7b5;--wallet-ink:#443523;
+ --wallet-emblem:radial-gradient(circle at 34% 30%,#fffdf6,#f8efd7 60%,#ebdcb7);--wallet-emblem-ink:#795b35;--wallet-shadow:#89684629;
+ --wallet-ridge-back:linear-gradient(145deg,#eee0b550,#eae0c3);--wallet-ridge-front:linear-gradient(98deg,#f2e4c070,#edded0);
+ --wallet-star:#a78451;--wallet-star-alt:#a78451;--wallet-star-dot:#a78451;
+ --wallet-once:#fffaf2;--wallet-once-border:#e9dcc2;
+ --reward-haze:#fffbef;--reward-halo:#f5e8c9;
+ --reward-gift-surface:#f8f0d4;--reward-gift-edge:#e1d3ae;--reward-gift-ink:#6f5535;--reward-gift-shade:#6f553518;
+ --reward-once-gift-surface:#fcf5e6;--reward-once-gift-edge:#e1d3ae;--reward-once-gift-ink:#6f5535;
+}
+.daily-planner,.reward-content{width:100%;max-width:670px;margin-inline:auto;padding:12px min(var(--pad),16px) 20px}
+.plan-tabs{display:flex;gap:4px;background:var(--card);padding:3px;border-radius:12px;margin:0 0 14px}
+.plan-tabs>.button{flex:1;min-height:39px;border:0;background:transparent;box-shadow:none;border-radius:9px;color:var(--sub)}
+.plan-tabs>.selected{background:var(--active);color:var(--strong-accent);font-weight:750}
+.plan-deadlines .plan-tabs{margin-bottom:14px}
+.earned-hero{isolation:isolate;position:relative;overflow:hidden;display:flex;align-items:center;
+ min-height:106px;padding:13px 14px;margin:0;background:var(--plan-hero-base);
+ color:var(--plan-hero-ink);border:1px solid var(--plan-hero-border);border-radius:16px}
+.earned-hero>div:first-child{max-width:calc(100% - 100px)}
+.earned-hero h2{margin:0 0 2px;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--plan-hero-meta)}
+.earned-values{display:flex;align-items:flex-start;flex-wrap:wrap;gap:4px 12px}
+.earned-value{display:flex;align-items:baseline;flex-wrap:wrap;gap:7px;min-width:0;overflow-wrap:anywhere}
+.earned-value strong{font:700 39px/1.12 "Segoe UI",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.earned-value small{font-size:12px;font-weight:700;color:var(--plan-hero-meta)}
+.earned-once{font-size:11px;padding:3px 8px;border:1px solid #ffffff4d;background:#ffffff28;border-radius:6px;overflow-wrap:anywhere}
+.earned-empty{margin:13px 0 0;color:var(--plan-hero-meta);font-size:13px}
+.earned-art{position:absolute;inset:0 0 0 auto;width:140px;z-index:-1;overflow:hidden;pointer-events:none}
+.earned-ring{position:absolute;width:93px;height:93px;top:8px;right:20px;border:1px solid #e0edff54;border-radius:50%;
+ background:radial-gradient(circle,#adceff66,#7da4e710 60%,transparent 75%)}
+.earned-ring.wide{width:122px;height:122px;top:-7px;right:5px;border-color:#ddeaff2e;transform:rotate(-14deg) scaleY(.88)}
+.earned-emblem{position:absolute;top:24px;right:36px;width:61px;height:61px;display:grid;place-items:center;border-radius:50%;
+ background:#d7e7ff22;border:1px solid #e7f0ff70;color:#f6fbff;box-shadow:0 5px 13px #102f6860;transform:rotate(-11deg)}
+.earned-star{position:absolute;color:#edf5ff;font-size:18px;line-height:1}
+.earned-star.north{top:21px;right:107px}.earned-star.east{top:16px;right:14px;font-size:11px}.earned-star.south{bottom:11px;right:25px;font-size:16px}
+:root[data-theme="warm"] .earned-emblem{color:#fff4d5;background:#fff2cc28;border-color:#fff2cc65}
+:root[data-theme="warm"] .earned-ring{background:radial-gradient(circle,#fce4a466,#f0cb7212 60%,transparent 75%)}
+.pending-plan-outcome{margin:9px 0 0}
+.plan-day{padding-top:21px;scroll-margin-top:16px}
+.plan-day+.plan-day{padding-top:25px}
+.plan-day-heading{display:flex;align-items:center;justify-content:center;gap:10px;min-height:20px;margin-bottom:8px}
+.plan-day-heading::before,.plan-day-heading::after{content:"";height:1px;background:var(--plan-divider);flex:1}
+.plan-date-caption{display:flex;align-items:baseline;justify-content:center;gap:6px;min-width:0;white-space:nowrap}
+.plan-day-heading h2{margin:0;font-size:13px;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.plan-day-heading small,.plan-date-overdue{font-size:11px;line-height:1.2}
+.plan-day-heading small{color:var(--sub)}
+.plan-date-overdue{color:var(--overdue)}
+.plan-day-cards{display:grid;gap:8px}
+.plan-day>footer{display:flex;justify-content:center;margin-top:8px}
+.plan-add-day.button{gap:4px;min-width:111px;min-height:34px;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:650}
+.plan-slot{display:grid;grid-template-columns:minmax(0,1fr) 42px;align-items:center;gap:4px;min-height:48px;padding:0 4px 0 7px;
+ border:1px dashed var(--hover-line);border-radius:11px;color:var(--accent);background:var(--card)}
+.plan-slot .button{border:0;background:transparent;color:inherit;min-height:42px}
+.plan-slot .plan-slot-add{justify-content:flex-start;padding-inline:2px;gap:7px}
+.plan-slot-plus{display:grid;place-items:center;width:25px;height:25px;border-radius:7px;background:var(--active)}
+.plan-slot .plan-slot-remove{position:relative;font-size:19px;color:var(--sub);padding:0;isolation:isolate}
+.plan-slot .plan-slot-remove::before{content:"";position:absolute;width:27px;height:27px;left:50%;top:50%;transform:translate(-50%,-50%);
+ border:1px solid var(--line);border-radius:7px;background:var(--surface);z-index:-1}
+.plan-slot .button:hover{background:var(--active)}
+.plan-ticket{display:grid;gap:6px;border:1px solid var(--plan-outline);background:var(--surface);border-radius:10px;padding:9px 10px;min-width:0}
+.plan-ticket>header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.plan-ticket>header>div{min-width:0}
+.plan-ticket h3{margin:0;font-size:14px;overflow-wrap:anywhere;line-height:1.23}
+.plan-kind-tag{flex:none;color:var(--sub);font-size:11px;font-weight:650;white-space:nowrap}
+.plan-task-path,.plan-repeat-label{margin:2px 0 0;color:var(--sub);font-size:11px;line-height:1.42;overflow-wrap:anywhere}
+.plan-task-path span{color:var(--accent);padding-inline:2px}
+.plan-ticket.is-settled{border-color:var(--plan-done-border);background:var(--card)}
+.plan-complete-label{display:flex;align-items:center;gap:3px;flex:none;color:var(--plan-done-ink);font-size:11px;font-weight:750;white-space:nowrap}
+.plan-ticket.is-settled .plan-prize{background:var(--plan-done-surface);color:var(--plan-done-ink)}
+.plan-prize{display:flex;align-items:center;gap:5px;border-radius:6px;
+ background:var(--plan-prize-surface);color:var(--plan-prize-ink);padding:4px 7px;min-width:0;overflow-wrap:anywhere}
+.ticket-icon{flex:none;display:grid;place-items:center}
+.plan-prize strong{font-size:14px}.plan-prize strong:has(+small){font:700 18px/1.14 "Segoe UI","Microsoft YaHei",sans-serif}.plan-prize small{font-size:11px}
+.plan-no-reward{color:var(--sub);font-size:12px}
+.plan-card-actions{display:flex;align-items:center;gap:9px}
+.plan-card-actions:empty{display:none}.plan-ticket.is-settled .plan-card-actions{justify-content:end}
+.plan-card-actions .button{min-height:34px;font-size:12px;padding:5px 8px}
+.plan-card-actions .button:is([data-action=plan-edit],[data-action=plan-delete]){border:0;background:transparent;padding:5px 1px}
+.plan-card-actions [data-action=plan-delete]{color:var(--sub)}
+.plan-card-actions .primary{margin-inline-start:auto;min-width:78px;border-radius:7px;font-weight:750;background:var(--plan-outline);border-color:var(--plan-outline)}
+[data-planner-tail]{display:flex;justify-content:center;padding:9px 0}
+.reward-wallet>h2{margin:0 0 10px;font-size:16px}
+.wallet-card{isolation:isolate;position:relative;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:10px;
+ padding:9px 10px;border-radius:13px;border:1px solid var(--wallet-once-border);background:var(--wallet-once);margin:0 0 9px}
+.wallet-card.quantity{min-height:151px;padding:0 10px 0 16px;border-radius:16px;border-color:var(--wallet-border);background:var(--wallet-base)}
+.wallet-copy{position:relative;z-index:2;min-width:0}
+.wallet-card.quantity .wallet-copy{max-width:calc(100% - 112px);padding:17px 0 19px;color:var(--wallet-ink)}
+.wallet-card h3{margin:0;font-size:15px;overflow-wrap:anywhere}
+.wallet-card p{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;margin:3px 0 0;color:inherit}
+.wallet-card p strong{font:750 48px/1 "Segoe UI","Microsoft YaHei",sans-serif;letter-spacing:-.035em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.wallet-card p span{font-size:15px;font-weight:700}
+.wallet-art{position:absolute;inset:-8px 18px 0 31%;overflow:hidden;pointer-events:none}
+.wallet-ridge{position:absolute;border-radius:53% 46% 0 0;width:230px;height:86px;transform:rotate(-8deg);bottom:-59px;right:-29px;
+ background:var(--wallet-ridge-front);border-top:1px solid #ffffffa6}
+.wallet-ridge.back{width:211px;height:104px;transform:rotate(-19deg);bottom:-41px;right:-41px;background:var(--wallet-ridge-back);border-top-color:#f8fbffb0}
+.wallet-ring{position:absolute;right:19px;top:15px;width:112px;height:112px;border:1px solid #fcfdffb8;border-radius:50%}
+.wallet-ring.wide{width:136px;height:136px;right:7px;top:3px;border-color:#fcfdff8f}
+.wallet-emblem{position:absolute;right:35px;top:31px;width:80px;height:80px;display:grid;place-items:center;border-radius:50%;
+ background:var(--wallet-emblem);border:1px solid #fff;box-shadow:0 12px 21px var(--wallet-shadow),inset 0 0 0 3px #f5f9ff96;
+ color:var(--wallet-emblem-ink);transform:rotate(-10deg)}
+.wallet-star{position:absolute;color:var(--wallet-star);z-index:1;font-style:normal;line-height:1}
+.wallet-star.north{right:119px;top:26px;font-size:20px}.wallet-star.east{right:19px;top:30px;font-size:13px;color:var(--wallet-star-alt)}
+.wallet-star.south{right:29px;bottom:23px;font-size:20px}.wallet-star.west{right:138px;bottom:35px;font-size:33px;color:var(--wallet-star-dot)}
+.reward-entry-icon{display:grid;place-items:center;color:var(--reward-gift-ink);width:40px;height:40px;background:var(--reward-haze);border-radius:12px}
+.wallet-card.quantity .reward-gift-button{position:absolute;right:10px;bottom:10px;z-index:3}
+.button.reward-gift-button{box-sizing:border-box;display:grid;place-items:center;width:46px;height:46px;min-height:46px;flex:none;padding:0;
+ border-radius:12px;color:var(--reward-gift-ink);border:1px solid var(--reward-gift-edge);
+ background:var(--reward-gift-surface);box-shadow:0 2px 4px var(--reward-gift-shade),inset 0 1px 0 #fff;
+ transition:transform 130ms ease,box-shadow 130ms ease}
+.wallet-card.one-off .reward-gift-button{background:var(--reward-once-gift-surface);border-color:var(--reward-once-gift-edge);color:var(--reward-once-gift-ink)}
+.button.reward-gift-button:enabled:hover{transform:translateY(-2px);box-shadow:0 4px 7px var(--reward-gift-shade),inset 0 1px 0 #fff}
+.button.reward-gift-button:enabled:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #fff}
+.wallet-empty{display:grid;place-items:center;gap:10px;text-align:center;padding:21px 12px;color:var(--sub);
+ border:1px solid var(--line);border-radius:14px;background:linear-gradient(145deg,var(--reward-haze),var(--reward-halo))}
+.wallet-empty svg{color:var(--reward-gift-ink)}.wallet-empty p{margin:0}
+.reward-shortcuts{display:grid;gap:8px;margin-top:24px;padding-top:12px;border-top:1px solid var(--line)}
+.reward-shortcuts .button{min-height:48px;justify-content:space-between;text-align:left;padding-inline:10px;background:var(--card);font-weight:700;color:var(--ink)}
+.reward-shortcuts .button>span{display:flex;align-items:center;gap:9px}.reward-shortcuts svg{flex-shrink:0}
+.reward-shortcuts .button>span svg{box-sizing:content-box;padding:6px;border-radius:8px;background:var(--active);color:var(--accent)}
+.reward-types{display:grid;gap:8px}
+.reward-type-button.button,.reward-history-day article{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;
+ min-height:59px;padding:8px 9px;color:var(--ink);background:var(--surface);overflow-wrap:anywhere;text-align:left}
+.reward-type-button.button{width:100%;border-radius:12px}
+.reward-types article small,.reward-history-day small,.reward-history-day article time{display:block;color:var(--sub);font-size:11px;margin-top:3px}
+.reward-history-day{margin:3px 0 15px}
+.reward-history-day>header{display:flex;align-items:baseline;gap:8px;margin:0 0 7px}
+.reward-history-day h2{font-size:17px;margin:0}
+.reward-records{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.reward-records article+article{border-top:1px solid var(--line)}
+.reward-records .reward-entry-icon{width:29px;height:29px;border-radius:8px}
+.reward-records .reward-earned .reward-entry-icon{color:var(--plan-done-ink);background:var(--plan-done-surface)}
+.reward-records article>div:last-child{text-align:right;white-space:nowrap}
+.reward-records .reward-earned>div:last-child>strong{color:var(--plan-done-ink)}
+.reward-new{display:flex;justify-content:flex-end;margin-bottom:13px}.reward-new .button{min-height:41px;gap:4px}
+.reward-default-card{display:grid;gap:9px;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.reward-default-card .field{margin:0}.reward-measure[hidden]{display:none}.reward-measure i{font-style:normal}
+.planner-layer{padding:16px}.planner-dialog{width:min(100%,465px);max-height:calc(100dvh - 32px);scrollbar-gutter:stable;border:1px solid var(--line)}
+.planner-dialog>header{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:15px 18px 11px;border-bottom:1px solid var(--line)}
+.planner-dialog>header h2{margin:0;font-size:19px}.planner-dialog .close{margin:0;float:none;flex:none}
+.planner-dialog>.dialog-body{padding:15px 18px 18px}.planner-dialog .field{margin:0}
+.planner-form{display:grid;gap:14px}.planner-form input,.planner-form select{width:100%;min-width:0}
+.plan-form-date{font-size:13px;color:var(--sub)}
+.planner-form>footer:not(.plan-dialog-actions) .button{width:100%;min-height:44px}
+.plan-dialog-actions{display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:8px;margin-top:12px}
+.plan-dialog-actions .button,.plan-outcome-actions .button{min-height:44px}
+.reward-type-delete{justify-self:start;min-height:40px}
+.plan-field-button,.plan-static-control{width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;text-align:left;
+ padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);overflow-wrap:anywhere}
+.plan-field-button>span{display:flex;align-items:center;gap:7px;text-align:left}.plan-field-button svg{flex:none}
+.plan-static-control{color:var(--sub);background:var(--card)}
+.plan-confirm .planner-dialog{width:min(100%,400px)}.plan-confirm-prize{margin-top:12px}
+.plan-outcome-actions{display:grid;gap:8px;margin-top:17px}
+.plan-outcome-actions .text-button{border:0;background:transparent}
+.reward-picker-sheet{place-items:end center;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.reward-picker-sheet .planner-dialog{max-height:78dvh}
+.reward-choices{display:grid;gap:7px}.reward-choice{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;
+ border:1px solid var(--line);border-radius:10px;padding:6px 8px;color:var(--ink)}
+.reward-choice:has(input:checked){background:var(--active);border-color:var(--active-line)}
+.reward-choice>span:first-child,.reward-inline{display:flex;align-items:center;gap:6px}
+.reward-choice input[type=radio]{width:16px;height:16px;margin:0;flex:none;accent-color:var(--accent)}
+.reward-choice small{color:var(--sub);font-size:12px;text-align:right}
+.reward-choice input:not([type=radio]){width:min(40%,125px);min-width:64px;padding:6px;font-size:13px;min-height:34px}
+.reward-inline{justify-content:flex-end}.reward-inline input:not([type=radio]){width:72px}
+.planner-picker,.reschedule-dates{display:grid;gap:8px;max-height:min(51dvh,490px);overflow-y:auto;overscroll-behavior:contain;
+ scrollbar-width:thin;scrollbar-color:var(--scroll-thumb) transparent}
+.picker-group{padding-top:8px}.picker-group h3{margin:0 0 6px;font-size:12px;color:var(--sub)}
+.picker-parent{border-inline-start:1px solid var(--tree-line);padding-inline-start:7px}.picker-parent>strong{display:block;padding:6px;font-size:13px}
+.picker-task,.reschedule-date{display:flex;justify-content:space-between;gap:6px;width:100%;min-height:42px;text-align:left}
+.picker-task{margin-bottom:5px}.picker-task>span{overflow-wrap:anywhere}.picker-task svg,.reschedule-date svg{flex:none}
+.reschedule-date>span{flex:1}.reschedule-date small{color:var(--sub);font-size:11px}
+.reschedule-dates>[data-action=plan-reschedule-more]{justify-self:center}
+.reward-left{margin:0;padding:9px 11px;color:var(--sub);background:var(--active);border-radius:9px;display:flex;justify-content:space-between;gap:6px}
+.use-quantity-control{position:relative;display:block}
+.use-quantity-control input{padding-inline-end:78px;font-size:18px;font-weight:750}
+.use-quantity-control>span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--sub);font-size:12px;pointer-events:none}
+.reward-icon-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.reward-icon-grid>.button{min-height:45px;position:relative;padding:2px}
+.reward-icon-grid>.selected{background:var(--active);border-color:var(--active-line);color:var(--strong-accent)}
+.reward-icon-grid>.button span{position:absolute;right:3px;top:0;font-size:11px}
+.reward-receipt-dialog .planner-dialog{width:min(100%,355px)}
+.reward-receipt{display:grid;justify-items:center;gap:12px;padding:12px 0;color:var(--plan-prize-ink);text-align:center;overflow-wrap:anywhere}
+.reward-burst{position:relative;display:grid;place-items:center;width:70px;height:70px;border-radius:24px;
+ background:var(--plan-prize-bg);animation:reward-pop 550ms cubic-bezier(.18,.77,.27,1.28) both}
+.reward-burst i{position:absolute;inset:auto;font-style:normal;color:var(--reward-gift-ink);pointer-events:none;
+ transform:rotate(calc(var(--i)*45deg)) translateY(0);animation:reward-rays 900ms 70ms ease-out both}
+@keyframes reward-pop{from{opacity:.3;transform:scale(.67)}to{opacity:1;transform:scale(1)}}
+@keyframes reward-rays{0%{opacity:0}15%{opacity:.95}100%{opacity:0;transform:rotate(calc(var(--i)*45deg)) translateY(59px) scale(.8)}}
+@media(prefers-reduced-motion:reduce){.reward-burst,.reward-burst i{animation:none}.reward-burst i{display:none}}
+@media(max-width:360px){
+ .plan-day-heading{gap:6px}.plan-date-caption{gap:4px}
+ .wallet-art{right:10px}.wallet-card p strong{font-size:42px}
+}
+@media(min-width:1024px){.daily-planner,.reward-content{padding:12px 0 30px}.reward-picker-sheet{place-items:center}}

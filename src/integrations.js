@@ -1,4 +1,4 @@
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.3.3";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.4.0";
 
 export { createRemoteAdapters };
 
@@ -51,6 +51,7 @@ export function createDemoAuth(api, { storage = globalThis.localStorage, now = D
   baseSettings.assistant = { name: "小助手", userName: "", avatar: "cool-female", style: "direct", customPrompt: "" };
   baseSettings.assistantMemory = [];
   baseSettings.readReminders = [];
+  delete baseSettings.planning;
   function snapshot(state) {
     return Object.fromEntries(profileFields.map((key) => [key, structuredClone(state[key])]));
   }
