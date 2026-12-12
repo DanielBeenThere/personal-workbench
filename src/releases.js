@@ -1,5 +1,14 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {
+    "version": "v1.5.0",
+    "date": "2026-12-12",
+    "bump": "minor",
+    "changes": [
+      "在「设置 → 外观」添加开屏画面。可以开启或关闭开屏，编辑座右铭，并为手机和桌面分别选择内置壁纸或自选图片。",
+      "桌面设置可在手机与桌面画幅间切换预览。点击「进入工作台」后，同一会话刷新时继续进入工作台。"
+    ]
+  },
   { version: "v1.4.0", date: "2026-12-11", bump: "minor", changes: [
     "今日重点新增每日计划。可按日期安排大、中、小及无奖励任务，设置重复与奖励，完成后可继续安排收尾。",
     "每日计划采用居中的双侧日期分隔，保留一大四小任务位。历史日期仅显示逾期未完成的计划，可直接完成。",

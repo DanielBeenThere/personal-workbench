@@ -1,10 +1,11 @@
-import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.4.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.4.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.4.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.4.0';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.4.0';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.4.0';
-import {configurePlanner} from './planner-view.js?v=v1.4.0';
+import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.5.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.5.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.5.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.5.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.5.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.5.0';
+import {configurePlanner} from './planner-view.js?v=v1.5.0';
+import {needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.5.0';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -491,6 +492,11 @@ function render(origin) {
   resumeCloudView(data);
   const theme=data.session&&data.settings.appearance==='warm'?'warm':'cool';
   document.documentElement.dataset.theme=theme;
+  const splashOwner=data.session?(cloudWorkspace?.getAccountId()||data.account.email):null;
+  if(ui.splashOwner!==splashOwner){
+    Object.assign(ui,{splashOwner,splashDraft:null,splashPicker:null,splashPreview:false,splashDevice:null});
+    if(['splash','splash-wallpaper'].includes(ui.section))ui.section='';
+  }
   const previousWorkspace=app.querySelector('.workspace');
   if(renderedView)viewPositions.set(renderedView,window.scrollY);
   const prevDialog=app.querySelector('.dialog[role=dialog]');
@@ -521,6 +527,18 @@ function render(origin) {
     app.innerHTML=cloudWorkspace?.getStatus()==='正在恢复登录…'
       ? '<main class="auth" data-cloud-restoring><p role="status">正在恢复登录…</p></main>'
       : authView(helpers)+cloudStatusNotice();
+    return;
+  }
+  const startup=needsSplash(data.settings,splashOwner);
+  if(startup||ui.splashPreview){
+    const opening=!app.querySelector('.splash-full');
+    historyObserver?.disconnect();
+    renderedView=undefined;
+    app.innerHTML=splashScreen(helpers,startup?splashSettings(data.settings):ui.splashDraft,theme,ui.splashPreview?'mobile':'auto');
+    if(opening){
+      window.scrollTo(0,0);
+      app.querySelector('.splash-entry')?.focus({preventScroll:true,focusVisible:false});
+    }
     return;
   }
   if(!ui.defaultTheme){
@@ -670,10 +688,17 @@ const openTask = (id,parent=null,idea=null) => {
 };
 const close = () => {ui.dialog=ui.dialog?.parent||null;render();};
 function goBack() {
+ if(ui.splashPreview){ui.splashPreview=false;render();return;}
  if(ui.sidebar){toggleMobileSidebar();return;}
  if(ui.dialog){
   if(ui.dialog.kind==='celebration')ui.dialog=ui.dialog.background?.parent||null;
   else {close();return;}
+ }else if(ui.section==='splash-wallpaper'){
+  ui.splashPicker=null;
+  ui.section='splash';
+ }else if(ui.section==='splash'){
+  ui.splashDraft=null;
+  ui.section='settings';
  }else if(ui.section==='settings'){returnFromSettings();return;}
  else if(ui.section){
   ui.section=ui.section==='assistant-avatars'?'personalization':['agent-connect','agent-permissions','agent-logs'].includes(ui.section)?'agents':
@@ -904,6 +929,7 @@ app.addEventListener('change',async event=>{
 });
 app.addEventListener('input',event=>{
  planner.input(event.target);
+ updateSplashDraft(event.target,ui);
  if(event.target.form?.dataset.form==='assistant')syncAssistant(ui);
  if(event.target.matches('.workspace-search-input')){
   ui.workspaceQuery=event.target.value;
@@ -981,7 +1007,7 @@ document.addEventListener('keydown',event=>{
   entries[i]?.focus();
   return;
  }
- if(event.key==='Escape'){if(ui.sidebar)toggleMobileSidebar();else if(ui.dialog)close();else if(ui.chat){closeAssistantChat(ui);render();}return;}
+ if(event.key==='Escape'){if(ui.splashPreview)goBack();else if(ui.sidebar)toggleMobileSidebar();else if(ui.dialog)close();else if(ui.chat){closeAssistantChat(ui);render();}return;}
  if(event.key!=='Tab'||!ui.dialog&&!ui.sidebar)return;
  const dialog=app.querySelector(ui.sidebar?'.sidebar-open:not([inert])':'.dialog[role=dialog]');
  if(!dialog)return;

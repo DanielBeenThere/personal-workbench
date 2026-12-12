@@ -1,15 +1,16 @@
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.4.0';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.4.0';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.4.0';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.4.0';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.4.0';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.4.0';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.4.0';
-import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.4.0';
-import {assignmentLabel} from './agent-preview.js?v=v1.4.0';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.5.0';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.5.0';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.5.0';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.5.0';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.5.0';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.5.0';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.5.0';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.5.0';
+import {assignmentLabel} from './agent-preview.js?v=v1.5.0';
+import {splashAction,splashSettingsView} from './splash.js?v=v1.5.0';
 export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
 export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
-import {releaseLog,releases} from './releases.js?v=v1.4.0';
+import {releaseLog,releases} from './releases.js?v=v1.5.0';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -113,9 +114,10 @@ export function settingsView(h) {
  const connection=modelConnection(settings);
  const appearance=settings.appearance==='warm'?'warm':'cool';
  if(agentIntegrationEnabled&&(ui.section==='agents'||ui.section.startsWith('agent-')))return agentPreviewView(h);
+ if(ui.section==='splash'||ui.section==='splash-wallpaper')return splashSettingsView(h,settings);
  if(ui.section==='settings')return `${toolbar('设置','返回当前板块')}<div class="settings-stack">
   <section class="settings-card"><h2>账号</h2><div class="identity">${accountAvatar()}<strong>${esc(account.displayName||account.email||'Daniel')}</strong></div><div class="button-row">${button('修改昵称','setting-section','','data-value="nickname"')}${cloudWorkspace?'':button('修改密码','setting-section','','data-value="password"')}${button('上传头像','setting-section','','data-value="avatar"')}</div></section>
-  <section class="settings-card"><h2 id="appearance-heading">外观</h2><div class="button-row" role="group" aria-labelledby="appearance-heading">${[['cool','冷色调'],['warm','暖色调']].map(([key,label])=>button(label,'appearance',appearance===key?'selected':'',`data-value="${key}" aria-pressed="${appearance===key}"`)).join('')}</div></section>
+  <section class="settings-card"><h2 id="appearance-heading">外观</h2><div class="button-row" role="group" aria-labelledby="appearance-heading">${[['cool','冷色调'],['warm','暖色调']].map(([key,label])=>button(label,'appearance',appearance===key?'selected':'',`data-value="${key}" aria-pressed="${appearance===key}"`)).join('')}${button('开屏画面','setting-section','','data-value="splash"')}</div></section>
   <section class="settings-card"><h2>小助手与模型</h2><p class="muted">DeepSeek · ${connection.status==='connected'?'已连接':'未连接'}</p><div class="button-row">${button('配置 API Key','setting-section','','data-value="model"')}${button('个性化小助手','setting-section','','data-value="personalization"')}</div></section>
   ${agentIntegrationEnabled?`<section class="settings-card"><header class="row-head"><div><h2>Agent 接入</h2><p class="muted">查看和管理已连接的 Agent</p></div>${button('管理','setting-section','','data-value="agents" aria-label="管理 Agent"')}</header></section>`:''}
   <section class="settings-card"><h2>数据与备份</h2><div class="button-row">${button('导出备份','export-backup')}${button('从备份导入','import-backup','','title="支持 JSON 备份和旧版 HTML 待办清单"')}</div>${cloudWorkspace?'':toggle('自动备份','auto-backup',settings.autoBackup)}<input hidden id="backup-input" type="file" accept=".json,.html,.htm,application/json,text/html" data-onchange="backup-file"></section>
@@ -374,6 +376,7 @@ export function syncAssistantSession(ui, state) {
 
 export async function settingsAction(action,h,event) {
  if(agentIntegrationEnabled&&/^(?:form:)?agent-/.test(action))return agentPreviewAction(action,h,event);
+ if(action.startsWith('splash-')||action==='form:splash')return splashAction(action,h,event);
  const {ui,state,api,render,notify,confirmation,openTask,makeId}=h;
  const values=event.type==='submit'?Object.fromEntries(new FormData(event.target)):{};
  const control=event.target.closest('[data-action]')||event.target;
@@ -411,7 +414,9 @@ export async function settingsAction(action,h,event) {
     }catch(error){ui.authMessage=error.message;if(!cloudWorkspace){ui.authChallenge=auth.challengeRequired(values.email);refreshCaptcha(ui);}render();}
     return;
   }
-  case 'setting-section':ui.section=value;ui.avatarDraft='';ui.assistantDraft=null;ui.assistantDetails=null;render();if(['agents','agent-connect'].includes(value))void refreshAgentConnections(h);return;
+  case 'setting-section':ui.section=value;ui.avatarDraft='';ui.assistantDraft=null;ui.assistantDetails=null;
+   if(value==='splash')Object.assign(ui,{splashDraft:null,splashPicker:null,splashDevice:'desktop'});
+   render();if(['agents','agent-connect'].includes(value))void refreshAgentConnections(h);return;
   case 'appearance':{
    if(!['cool','warm'].includes(value)||state().settings.appearance===value)return;
    api.store.update(data=>{data.settings.appearance=value;});
