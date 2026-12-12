@@ -1,4 +1,4 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.6.0";
+import { addCalendarDays } from "./date-utils.js?v=v1.7.0";
 
 export const planKinds = { large: "大任务", medium: "中任务", small: "小任务", none: "无奖励任务" };
 const kindOrder = Object.keys(planKinds);

@@ -1,16 +1,16 @@
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.6.0';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.6.0';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.6.0';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.6.0';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.6.0';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.6.0';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.6.0';
-import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.6.0';
-import {assignmentLabel} from './agent-preview.js?v=v1.6.0';
-import {splashAction,splashSettingsView} from './splash.js?v=v1.6.0';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.7.0';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.7.0';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.7.0';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.7.0';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.7.0';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.7.0';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.7.0';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.7.0';
+import {assignmentLabel} from './agent-preview.js?v=v1.7.0';
+import {splashAction,splashSettingsView} from './splash.js?v=v1.7.0';
 export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
 export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
-import {releaseLog,releases} from './releases.js?v=v1.6.0';
+import {releaseLog,releases} from './releases.js?v=v1.7.0';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -114,7 +114,7 @@ export function settingsView(h) {
  const connection=modelConnection(settings);
  const appearance=settings.appearance==='warm'?'warm':'cool';
  if(agentIntegrationEnabled&&(ui.section==='agents'||ui.section.startsWith('agent-')))return agentPreviewView(h);
- if(ui.section==='splash'||ui.section==='splash-wallpaper')return splashSettingsView(h,settings);
+ if(['splash','splash-wallpaper','splash-position'].includes(ui.section))return splashSettingsView(h,settings);
  if(ui.section==='settings')return `${toolbar('设置','返回当前板块')}<div class="settings-stack">
   <section class="settings-card"><h2>账号</h2><div class="identity">${accountAvatar()}<strong>${esc(account.displayName||account.email||'Daniel')}</strong></div><div class="button-row">${button('修改昵称','setting-section','','data-value="nickname"')}${cloudWorkspace?'':button('修改密码','setting-section','','data-value="password"')}${button('上传头像','setting-section','','data-value="avatar"')}</div></section>
   <section class="settings-card"><h2 id="appearance-heading">外观</h2><div class="button-row" role="group" aria-labelledby="appearance-heading">${[['cool','冷色调'],['warm','暖色调']].map(([key,label])=>button(label,'appearance',appearance===key?'selected':'',`data-value="${key}" aria-pressed="${appearance===key}"`)).join('')}${button('开屏画面','setting-section','','data-value="splash"')}</div></section>
@@ -415,7 +415,7 @@ export async function settingsAction(action,h,event) {
     return;
   }
   case 'setting-section':ui.section=value;ui.avatarDraft='';ui.assistantDraft=null;ui.assistantDetails=null;
-   if(value==='splash')Object.assign(ui,{splashDraft:null,splashPicker:null,splashDevice:'desktop'});
+   if(value==='splash')Object.assign(ui,{splashDraft:null,splashPicker:null,splashPosition:null,splashDevice:'desktop'});
    render();if(['agents','agent-connect'].includes(value))void refreshAgentConnections(h);return;
   case 'appearance':{
    if(!['cool','warm'].includes(value)||state().settings.appearance===value)return;

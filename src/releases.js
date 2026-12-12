@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  { version: "v1.7.0", date: "2026-12-12", bump: "minor", changes: ["可以直接在开屏壁纸上拖动座右铭。手机、桌面和冷暖主题各自保存文字位置。","保存开屏设置后自动返回设置页。"] },
   {"version":"v1.6.0","date":"2026-12-12","bump":"minor","changes":["每日计划的任务选择器按主题分组，可展开一级任务，并标出重点和截止日期。","可以从任务选择器直接新建工作台任务，保存后回填当前计划。","每天按大任务、中任务、小任务、无奖励任务排列。"]},
   { version: "v1.5.2", date: "2026-12-12", bump: "patch", changes: ["微调冷色手机版「云上列车」的开屏座右铭位置。"] },
   { version: "v1.5.1", date: "2026-12-12", bump: "patch", changes: ["开屏座右铭换行时保持整段文字垂直居中，微调冷色手机壁纸上的文字位置。"] },

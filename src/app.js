@@ -1,11 +1,11 @@
-import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.6.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.6.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.6.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.6.0';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.6.0';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.6.0';
-import {configurePlanner} from './planner-view.js?v=v1.6.0';
-import {needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.6.0';
+import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.7.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.7.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.7.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.7.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.7.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.7.0';
+import {configurePlanner} from './planner-view.js?v=v1.7.0';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.7.0';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -494,8 +494,8 @@ function render(origin) {
   document.documentElement.dataset.theme=theme;
   const splashOwner=data.session?(cloudWorkspace?.getAccountId()||data.account.email):null;
   if(ui.splashOwner!==splashOwner){
-    Object.assign(ui,{splashOwner,splashDraft:null,splashPicker:null,splashPreview:false,splashDevice:null});
-    if(['splash','splash-wallpaper'].includes(ui.section))ui.section='';
+    Object.assign(ui,{splashOwner,splashDraft:null,splashPicker:null,splashPosition:null,splashPreview:false,splashDevice:null});
+    if(['splash','splash-wallpaper','splash-position'].includes(ui.section))ui.section='';
   }
   const previousWorkspace=app.querySelector('.workspace');
   if(renderedView)viewPositions.set(renderedView,window.scrollY);
@@ -693,6 +693,9 @@ function goBack() {
  if(ui.dialog){
   if(ui.dialog.kind==='celebration')ui.dialog=ui.dialog.background?.parent||null;
   else {close();return;}
+ }else if(ui.section==='splash-position'){
+  ui.splashPosition=null;
+  ui.section='splash';
  }else if(ui.section==='splash-wallpaper'){
   ui.splashPicker=null;
   ui.section='splash';
@@ -1031,6 +1034,7 @@ document.addEventListener('keydown',event=>{
 });
 window.addEventListener('resize',()=>{markConnection();alignOverlay();});
 bindVoice(helpers);
+bindSplashPosition(app,ui);
 function cloudStatusNotice() {
  const message=cloudWorkspace?.getStatus();
  return cloudWorkspace?`<p class="notice" data-cloud-status role="status" ${message?'':'hidden'}>${esc(message)}</p>`:'';
