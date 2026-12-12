@@ -1,10 +1,10 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.5.2";
+import { addCalendarDays } from "./date-utils.js?v=v1.6.0";
 import {
   dayPlan, overduePlanDays, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
   resolvedReward, rewardBalances, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.5.2";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.5.2";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.5.2";
+} from "./planner.js?v=v1.6.0";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.6.0";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.6.0";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
@@ -27,7 +27,7 @@ const gift = () => rewardIcon("softGift", 26);
 const filters = [["all", "全部"], ["earn", "获得"], ["use", "使用"]];
 const rewardPages = { history: "获取明细", types: "设置奖励类型", defaults: "设置默认奖励" };
 
-export function configurePlanner(h, { localDay, render, notify, complete, app }) {
+export function configurePlanner(h, { localDay, render, notify, complete, createTask, app }) {
   const { ui, state, api, esc, button, primary, field, select, option, toolbar, empty, makeId } = h;
   let planObserver, dialogObserver;
   const tab = (page, label) => button(label, "plan-tab", ui.page === page ? "selected" : "",
@@ -178,7 +178,15 @@ export function configurePlanner(h, { localDay, render, notify, complete, app })
   const backTo = current => { ui.dialog = current.parent; render(); };
   const model = (title, content, variant = "") => ({ title, content, variant });
 
-  function taskPicker(data) {
+  function taskPicker(data, d) {
+    const tokens = d.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = (...values) => {
+      const haystack=values.join(" ").toLowerCase();
+      return tokens.every(token => haystack.includes(token));
+    };
+    const today=localDay();
+    const label = task => `<span><strong>${task.priority ? '<span class="picker-star" aria-label="重点任务">★</span>' : ""}${esc(task.title)}</strong>
+      ${task.due ? `<small class="picker-due${task.due<today?' overdue':''}">截止 <time datetime="${esc(task.due)}">${esc(task.due.slice(0,4)===today.slice(0,4)?shortDay(task.due):fullDate(task.due))}</time></small>` : ""}</span>`;
     const matched = selectableTasks(data);
     const records = groupBy(matched, task => task.themeId || null);
     const ordered = [...data.themes.map(theme => theme.id), null];
@@ -190,14 +198,19 @@ export function configurePlanner(h, { localDay, render, notify, complete, app })
       const parentIds = new Set(tasks.map(task => task.parentId || task.id));
       const rows = data.tasks.filter(task => parentIds.has(task.id)).map(parent => {
         const children = tasks.filter(task => task.parentId === parent.id);
-        const choice = task => button(`<span>${esc(task.title)}</span>${rewardIcon("right", 16)}`, "plan-task-select", "picker-task",
-          `data-id="${esc(task.id)}" data-search="${esc([theme, parent.title, task.title, task.description || ""].join(" ").toLowerCase())}"`);
-        return children.length
-          ? `<div class="picker-parent"><strong>${esc(parent.title)}</strong>${children.map(choice).join("")}</div>`
-          : choice(parent);
+        const choice = task => button(label(task),"plan-task-select",`picker-task${task.priority?' priority':''}`,
+          `data-id="${esc(task.id)}"`);
+        if (!children.length) return matches(theme,parent.title,parent.description) ? choice(parent) : "";
+        const visible=children.filter(task=>matches(theme,parent.title,parent.description,task.title,task.description));
+        if (!visible.length) return "";
+        const expanded=tokens.length>0 || d.expanded.has(parent.id);
+        const arrow=expanded ? '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>' : rewardIcon("right",16);
+        return `<div class="picker-parent">${button(label(parent)+arrow,"plan-picker-toggle",`picker-task picker-branch${parent.priority?' priority':''}`,
+          `data-id="${esc(parent.id)}" aria-expanded="${expanded}"${tokens.length?' aria-disabled="true"':''}`)}
+          ${expanded?`<div class="picker-children">${visible.map(choice).join("")}</div>`:""}</div>`;
       }).join("");
-      return `<section class="picker-group"><h3>${esc(theme)}</h3>${rows}</section>`;
-    }).join("") || empty("暂无可安排的任务。");
+      return rows ? `<section class="picker-group"><h3>${esc(theme)}</h3>${rows}</section>` : "";
+    }).join("") || empty(tokens.length ? "找不到匹配任务。" : "暂无可安排的任务。");
   }
 
   function planEdit(data, d) {
@@ -208,11 +221,13 @@ export function configurePlanner(h, { localDay, render, notify, complete, app })
     const endDate = d.endMode === "date" ? item.repeat.until : "";
     const sameRepeat = d.card?.repeat.frequency === item.repeat.frequency && d.card.repeat.until === endDate;
     const movesOnce = repeats && sameRepeat && d.card.date !== item.date;
+    const taskName=sourceName(data,item.taskId);
+    const path=taskName?plannedTaskPath(data,item.taskId):[];
     return `<form class="editor planner-form" data-form="plan-edit">
       ${field("计划日期", "date", item.date, "date", `required min="${d.minDate}" data-plan-setting`)}
       ${movesOnce ? '<p class="plan-form-date">改日期只移动这一次。原来的重复安排会保留。</p>' : ""}
       ${select("任务类型", "kind", kinds.map(([id, label]) => option(id, label, item.kind)).join(""), 'data-plan-setting')}
-      <div class="field"><span>任务内容</span>${button(`<span>${esc(sourceName(data, item.taskId) || "从任务清单选择")}</span>${rewardIcon("right", 16)}`, "plan-task-picker", "plan-field-button")}</div>
+      <div class="field"><span>任务内容</span>${button(`<span class="plan-chosen-task">${taskName?`<strong>${esc(taskName)}</strong>${path.length?`<small>${path.map(esc).join(" › ")}</small>`:""}`:"从任务清单选择"}</span>${rewardIcon("right", 16)}`, "plan-task-picker", "plan-field-button"+(taskName?" soft":""))}</div>
       <div class="field"><span>奖励</span>${item.kind === "none" ? '<span class="plan-static-control">无奖励</span>' : button(
         `<span>${esc(rewardText(selected))}</span>${rewardIcon("right", 16)}`, "plan-reward-picker", "plan-field-button")}</div>
       ${select("重复", "frequency", Object.entries(repeatOptions).map(([id, label]) => option(id, label, item.repeat.frequency)).join(""), 'data-plan-setting')}
@@ -247,8 +262,10 @@ export function configurePlanner(h, { localDay, render, notify, complete, app })
     const plan = planning(data);
     const card = d.card;
     if (d.view === "edit") return model(card ? "编辑任务内容" : "添加任务内容", planEdit(data, d));
-    if (d.view === "pick-task") return model("从任务清单选择", `<div class="field"><span>搜索</span><input type="search" data-plan-task-search placeholder="搜索任务或主题" aria-label="搜索任务或主题"></div>
-      <div class="planner-picker">${taskPicker(data)}</div><p class="empty" data-plan-no-match hidden>找不到匹配任务。</p>`);
+    if (d.view === "pick-task") return model("从任务清单选择", `<div class="planner-search-row">
+      <label class="planner-search"><span class="search-icon" aria-hidden="true"></span><input type="search" data-plan-task-search value="${esc(d.query)}" placeholder="搜索任务或主题" aria-label="搜索任务或主题"></label>
+      ${button(rewardIcon("plus",21),"plan-create-task","soft planner-create-task",'aria-label="创建新任务" title="创建新任务"')}</div>
+      <div class="planner-picker">${taskPicker(data,d)}</div>`);
     if (d.view === "pick-reward") return model("选择奖励", rewardPicker(plan, d), "reward-picker-sheet");
     if (d.view === "delete") return model("删除当天的任务？", `<p>${esc(card.title)}</p><p class="muted">任务清单里的原任务会保留。</p>
       ${footer(button("确认删除", "plan-delete-confirm", "primary"))}`, "plan-confirm");
@@ -371,7 +388,16 @@ export function configurePlanner(h, { localDay, render, notify, complete, app })
     if (action === "plan-edit" && card) { editDialog(date,card); return; }
     if (action === "plan-delete" && card) { dialog("delete",{card}); return; }
     if (action === "plan-delete-confirm") { update(draft => removePlan(draft,d.card.seriesId,d.card.date)); stop(); return; }
-    if (action === "plan-task-picker") { dialog("pick-task",{},d); return; }
+    if (action === "plan-task-picker") { dialog("pick-task",{query:"",expanded:new Set()},d); return; }
+    if (action === "plan-create-task") { createTask(d); return; }
+    if (action === "plan-picker-toggle") {
+      if(d.query.trim())return;
+      if(d.expanded.has(id))d.expanded.delete(id);else d.expanded.add(id);
+      const list=app.querySelector(".planner-picker");
+      list.innerHTML=taskPicker(data,d);
+      list.querySelector(`[data-action="plan-picker-toggle"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
+      return;
+    }
     if (action === "plan-task-select") { d.parent.edit.taskId = id; backTo(d); return; }
     if (action === "plan-reward-picker") {
       const reward = d.edit.reward;
@@ -532,15 +558,10 @@ export function configurePlanner(h, { localDay, render, notify, complete, app })
         : amount < 0 ? "请输入正数" : `${difference} ${d.reward.unit}`;
     }
     if (control.matches("[data-plan-task-search]")) {
-      const search = control.value.trim().toLowerCase();
+      d.query=control.value;
       const picker = app.querySelector(".planner-picker");
-      picker.querySelectorAll("[data-search]").forEach(node => {
-        node.hidden = !search.split(/\s+/).every(word => node.dataset.search.includes(word));
-      });
-      picker.querySelectorAll(".picker-parent,.picker-group").forEach(node => {
-        node.hidden = !node.querySelector(".picker-task:not([hidden])");
-      });
-      app.querySelector("[data-plan-no-match]").hidden = !search || Boolean(picker.querySelector(".picker-task:not([hidden])"));
+      picker.innerHTML=taskPicker(state(),d);
+      picker.scrollTop=0;
     }
   }
 

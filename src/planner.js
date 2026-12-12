@@ -1,6 +1,7 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.5.2";
+import { addCalendarDays } from "./date-utils.js?v=v1.6.0";
 
 export const planKinds = { large: "大任务", medium: "中任务", small: "小任务", none: "无奖励任务" };
+const kindOrder = Object.keys(planKinds);
 export const repeatOptions = { never: "不重复", daily: "每天", weekly: "每周", monthly: "每月", yearly: "每年" };
 const standardSlots = ["large", "small", "small", "small", "small"];
 const none = { mode: "none" };
@@ -124,7 +125,7 @@ export function dayPlan(state, date) {
   return [
     ...active.map(slot => slot.card ? { ...slot.card, visualSlot: slot.slot } : slot),
     ...cards.filter(card => !used.has(card.seriesId)),
-  ];
+  ].sort((a,b)=>kindOrder.indexOf(a.kind)-kindOrder.indexOf(b.kind));
 }
 
 function* datesBefore(series, today) {

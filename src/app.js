@@ -1,11 +1,11 @@
-import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.5.2';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.5.2';
-import {searchWorkspace} from './workspace-search.js?v=v1.5.2';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.5.2';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.5.2';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.5.2';
-import {configurePlanner} from './planner-view.js?v=v1.5.2';
-import {needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.5.2';
+import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.6.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.6.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.6.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.6.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.6.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.6.0';
+import {configurePlanner} from './planner-view.js?v=v1.6.0';
+import {needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.6.0';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -57,7 +57,7 @@ const floatingBack = () => button('<span aria-hidden="true"></span>','back','flo
 const editConfirmation = action => `<footer class="edit-confirm">${button('确认',action,'primary full')}</footer>`;
 const empty = text=>`<p class="empty">${text}</p>`;
 const helpers = {ui,state,api,esc,button,primary,field,area,select,option,checkbox,avatar,toolbar,empty,safeURL,makeId,prettyDate};
-const planner=configurePlanner(helpers,{localDay,render,notify,complete:(item)=>complete(item),app});
+const planner=configurePlanner(helpers,{localDay,render,notify,complete:(item)=>complete(item),createTask:picker=>openTask(null,null,null,picker),app});
 
 function navBar() {
   const current=ui.page==='deadlines'?'today':['done','search','ideas'].includes(ui.page)?'themes':ui.page;
@@ -283,7 +283,7 @@ function dialogHTML(d,underlay=false) {
       <div class="dialog-body">${view.content}</div></article></div>`;
   }
   const converting=d.kind==='confirm'&&Number.isInteger(d.promotedCount);
-  if(d.kind==='task'){title='编辑任务';content=taskForm(d.item);extra='task-dialog';}
+  if(d.kind==='task'){title=d.parent?.view==='pick-task'?'新建任务':'编辑任务';content=taskForm(d.item);extra='task-dialog';}
   if(d.kind==='theme'){title=d.item.id?'修改主题':'新建主题';content=themeForm(d.item);extra='task-dialog';}
   if(d.kind==='group'){title=d.item.id?'编辑分组':'新建分组';content=`<form class="editor" data-form="group">${field('组名','name',d.item.name,'text','required')}<footer class="form-footer">${d.item.id?button('删除分组','delete-group','danger'):''}${button('取消','close-dialog')}${primary('保存')}</footer></form>`;}
   if(d.kind==='progress'){title='新增任务进展';content=`<form class="editor" data-form="progress">${area('输入这次进展','body','','rows="7" required')}${primary('确认添加')}</form>`;extra='task-dialog';}
@@ -681,9 +681,9 @@ function returnFromSettings(){
   ui.dialog=origin?.dialog||null;
   render(origin);
 }
-const openTask = (id,parent=null,idea=null) => {
+const openTask = (id,parent=null,idea=null,picker=null) => {
  const existing=state().tasks.find(t=>t.id===id);
- ui.dialog={kind:'task',item:existing?structuredClone(existing):{title:idea?.title||'',description:idea?.body||'',themeId:ui.themeId,parentId:parent,status:'未开始',priority:false,assignee:'本人',prerequisites:[],updates:[],...(idea?{ideaId:idea.id}: {})}};
+ ui.dialog={kind:'task',parent:picker,item:existing?structuredClone(existing):{title:idea?.title||'',description:idea?.body||'',themeId:picker?null:ui.themeId,parentId:parent,status:'未开始',priority:false,assignee:'本人',prerequisites:[],updates:[],...(idea?{ideaId:idea.id}: {})}};
  render();
 };
 const close = () => {ui.dialog=ui.dialog?.parent||null;render();};
@@ -743,10 +743,23 @@ function applyTaskFields(form) {
 }
 
 async function saveTask(task,confirm=false){
+ const editor=ui.dialog?.kind==='task'?ui.dialog:ui.dialog?.parent;
  const prior=state().tasks.find(t=>t.id===task.id);
  const result=await api.tasks.save(task,{confirm});
  if(!result.ok && result.code==='CONFIRM_REQUIRED'){confirmation(task.parentId?'确认完成二级任务？':'确认完成一级任务？',task.title,()=>saveTask(task,true),ui.dialog,result.affected,true);return;}
  if(!result.ok)throw new Error(result.message||'保存失败');
+ if(editor?.parent?.view==='pick-task'){
+  const picker=editor.parent;
+  if(result.item.status==='已完成'){
+   ui.dialog=picker;
+   notify('已保存任务。已完成的任务无法加入计划。');
+  }else{
+   picker.parent.edit.taskId=result.item.id;
+   ui.dialog=picker.parent;
+   render();
+  }
+  return;
+ }
  if(!task.id&&task.ideaId)ui.idea=null;
  if(result.item.status==='已完成'&&prior?.status!=='已完成'){complete(result.item);return;}
  if(prior?.status==='已完成'){ui.themeId=result.item.themeId||null;ui.mobileTree=true;ui.page='themes';}
