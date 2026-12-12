@@ -1,6 +1,14 @@
 {
-  "version": "v1.7.1",
+  "version": "v1.7.2",
   "releases": [
+    {
+      "changes": [
+        "压缩冷暖主题的手机和桌面开屏壁纸，减少图片加载体积。"
+      ],
+      "date": "2026-12-12",
+      "version": "v1.7.2",
+      "bump": "patch"
+    },
     {
       "version": "v1.7.1",
       "date": "2026-12-12",
