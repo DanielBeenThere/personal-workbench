@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.7.3","date":"2026-12-12","bump":"patch","changes":["修复冷暖主题的手机与桌面开屏壁纸无法显示的问题。"]},
   {"changes":["压缩冷暖主题的手机和桌面开屏壁纸，减少图片加载体积。"],"date":"2026-12-12","version":"v1.7.2","bump":"patch"},
   {"version":"v1.7.1","date":"2026-12-12","bump":"patch","changes":["每日计划卡片提供「排期」「编辑」「删除」三个操作，可直接查看和修改任务清单里的原任务。"]},
   { version: "v1.7.0", date: "2026-12-12", bump: "minor", changes: ["可以直接在开屏壁纸上拖动座右铭。手机、桌面和冷暖主题各自保存文字位置。","保存开屏设置后自动返回设置页。"] },

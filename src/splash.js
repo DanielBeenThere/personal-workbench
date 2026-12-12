@@ -1,12 +1,14 @@
 const devices = ['mobile', 'desktop'];
+const assetVersion = new URL(import.meta.url).search;
+const presetUrl = name => `./assets/${name}${assetVersion}`;
 const presets = {
  cool: {
-  mobile: {name:'云上列车', url:'./assets/=v1.7.2'},
-  desktop: {name:'海风铁道', url:'./assets/=v1.7.2'},
+  mobile: {name:'云上列车', url:presetUrl('splash-cool-mobile.jpg')},
+  desktop: {name:'海风铁道', url:presetUrl('splash-cool-desktop.jpg')},
  },
  warm: {
-  mobile: {name:'金光破晓', url:'./assets/=v1.7.2'},
-  desktop: {name:'金光破晓', url:'./assets/=v1.7.2'},
+  mobile: {name:'金光破晓', url:presetUrl('splash-warm-mobile.jpg')},
+  desktop: {name:'金光破晓', url:presetUrl('splash-warm-desktop.jpg')},
  },
 };
 const labels = {mobile:'手机', desktop:'桌面'};

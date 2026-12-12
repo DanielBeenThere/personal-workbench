@@ -1,10 +1,10 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.7.2";
+import { addCalendarDays } from "./date-utils.js?v=v1.7.3";
 import {
   dayPlan, overduePlanDays, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
   resolvedReward, rewardBalances, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.7.2";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.7.2";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.7.2";
+} from "./planner.js?v=v1.7.3";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.7.3";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.7.3";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
