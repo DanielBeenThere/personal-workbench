@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  { version: "v1.5.1", date: "2026-12-12", bump: "patch", changes: ["开屏座右铭换行时保持整段文字垂直居中，微调冷色手机壁纸上的文字位置。"] },
   {
     "version": "v1.5.0",
     "date": "2026-12-12",
