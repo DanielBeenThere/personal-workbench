@@ -1,4 +1,4 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.7.3";
+import { addCalendarDays } from "./date-utils.js?v=v1.7.4";
 
 export const planKinds = { large: "大任务", medium: "中任务", small: "小任务", none: "无奖励任务" };
 const kindOrder = Object.keys(planKinds);
@@ -79,6 +79,23 @@ function repeatDates(date, anchor, repeat) {
     }
     default: return false;
   }
+}
+
+function hasFutureRepeat(series, date) {
+  if (!series || series.repeat.frequency === "never") return false;
+  const { until } = series.repeat;
+  if (!until) return true;
+  const skipped = new Set(series.skips);
+  for (let day = date; day < until;) {
+    day = addCalendarDays(day, 1);
+    if (!skipped.has(day) && repeatDates(day, series.date, series.repeat)) return true;
+  }
+  return false;
+}
+
+export function needsPlanOutcome(plan, card) {
+  return card.outcome === "pending" &&
+    !hasFutureRepeat(find(plan.series, card.seriesId), card.date);
 }
 
 export function plannedTaskPath(state, taskId) {
@@ -262,7 +279,8 @@ export function settlePlan(state, seriesId, date, today, now = new Date().toISOS
     throw new Error("计划或原任务已变化，请重新打开。");
   }
   const earned = resolvedReward(plan, card.kind, card.reward);
-  const record = { ...card, repeat: { ...card.repeat }, settledAt: now, earned, outcome: "pending" };
+  const record = { ...card, repeat: { ...card.repeat }, settledAt: now, earned,
+    outcome: hasFutureRepeat(series, date) ? "repeat" : "pending" };
   plan.settled[key] = record;
   if (earned.mode !== "none") plan.ledger.push({
     id: `earn:${key}`, action: "earn", date: today, at: now, reward: earned, taskTitle: card.title,
@@ -275,6 +293,10 @@ export function finishPlan(state, seriesId, date, outcome, saveSource, extra = {
   const record = plan.settled[entryKey(seriesId, date)];
   if (!record) throw new Error("请先确认完成当天计划。");
   if (record.outcome !== "pending") return record;
+  if (!needsPlanOutcome(plan, record)) {
+    record.outcome = "repeat";
+    return record;
+  }
   const task = find(state.tasks, record.taskId);
   if (outcome === "finish") {
     if (!task) throw new Error("原任务已移除。当天已获得的奖励仍保留。");

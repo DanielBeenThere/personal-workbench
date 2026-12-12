@@ -1,10 +1,10 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.7.3";
+import { addCalendarDays } from "./date-utils.js?v=v1.7.4";
 import {
-  dayPlan, overduePlanDays, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
+  dayPlan, needsPlanOutcome, overduePlanDays, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
   resolvedReward, rewardBalances, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.7.3";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.7.3";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.7.3";
+} from "./planner.js?v=v1.7.4";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.7.4";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.7.4";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
@@ -59,7 +59,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
         done && card.outcome==="continue" ? '<small class="plan-repeat-label">原任务进行中</small>' : ""}
       ${done && reward.mode==="none" ? '' : subtitle(reward, done)}
       <div class="plan-card-actions">${card.settledAt
-        ? (card.outcome === "pending" ? button("确认整项任务", "plan-outcome", "soft", attributes) : "")
+        ? (needsPlanOutcome(plan,card) ? button("确认整项任务", "plan-outcome", "soft", attributes) : "")
         : button("排期", "plan-edit", "", attributes) +
           button("编辑", "edit-task", "", `data-id="${esc(card.taskId)}"`) +
           button("删除", "plan-delete", "", attributes) +
@@ -88,7 +88,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       ? `<div class="earned-value"><strong>+${esc(item.amount)}</strong><small>${esc(item.unit)}${esc(item.name)}</small></div>`
       : `<div class="earned-once"><span aria-hidden="true">✦</span> ${esc(item.name)}</div>`).join("")
       : '<p class="earned-empty">今天的第一份奖励，等你来领。</p>';
-    const pending = Object.values(plan.settled).filter(card => card.outcome === "pending" && card.date < today);
+    const pending = Object.values(plan.settled).filter(card => card.date < today && needsPlanOutcome(plan,card));
     const overdue = [...overduePlanDays(data,today)].map(([date,cards])=>dateGroup(data,plan,date,today,cards)).join("");
     const dates = Array.from({ length: ui.planDays || 7 }, (_, i) => {
       const date = addCalendarDays(start, i);
@@ -253,11 +253,12 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
   function receipt(d) {
     const { entry, view } = d;
     const isEarn = view === "earned";
+    const askOutcome = isEarn && needsPlanOutcome(planning(state()),d.card);
     return model(isEarn ? "奖励已到账" : "奖励已使用",
       `<div class="reward-receipt" role="status"><span class="reward-burst">${gift()}${Array.from({length:8}, (_, index) =>
         `<i style="--i:${index}" aria-hidden="true">✦</i>`).join("")}</span><strong>${esc(rewardText(entry.reward))}</strong>
         ${d.remaining == null ? "" : `<p>剩余 ${esc(d.remaining)} ${esc(entry.reward.unit)}</p>`}</div>`
-      + footer(button(isEarn ? "继续" : "完成", isEarn ? "plan-receipt-next" : "reward-receipt-done", "primary"), ""), "reward-receipt-dialog");
+      + footer(button(askOutcome ? "继续" : "完成", askOutcome ? "plan-receipt-next" : "reward-receipt-done", "primary"), ""), "reward-receipt-dialog");
   }
 
   function dialogView(data, d) {
@@ -409,12 +410,17 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     if (action === "plan-complete" && card) { dialog("confirm",{card}); return; }
     if (action === "plan-earn") {
       const record = update(draft => settlePlan(draft,d.card.seriesId,d.card.date,localDay()));
-      if (record.earned.mode === "none") dialog("outcome",{card:record});
-      else dialog("earned",{card:record,entry:{reward:record.earned}});
+      if (record.earned.mode !== "none") dialog("earned",{card:record,entry:{reward:record.earned}});
+      else if (needsPlanOutcome(planning(state()),record)) dialog("outcome",{card:record});
+      else stop();
       return;
     }
-    if (action === "plan-receipt-next") { dialog("outcome",{card:d.card}); return; }
-    if (action === "plan-outcome" && card) { dialog("outcome",{card}); return; }
+    if (action === "plan-receipt-next") {
+      if (needsPlanOutcome(planning(data),d.card)) dialog("outcome",{card:d.card});
+      else stop();
+      return;
+    }
+    if (action === "plan-outcome" && card && needsPlanOutcome(planning(data),card)) { dialog("outcome",{card}); return; }
     if (action === "plan-source-complete") { saveOutcome(d,"finish",{ confirmChildren:true }); return; }
     if (action === "plan-source-continue") { saveOutcome(d,"continue"); return; }
     if (action === "plan-reschedule") { dialog("reschedule",{card:d.card},d); return; }

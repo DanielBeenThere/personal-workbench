@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.7.4","date":"2026-12-12","bump":"patch","changes":["重复任务完成当天计划后照常结算奖励。有后续排期时跳过整项任务完成确认。"]},
   {"version":"v1.7.3","date":"2026-12-12","bump":"patch","changes":["修复冷暖主题的手机与桌面开屏壁纸无法显示的问题。"]},
   {"changes":["压缩冷暖主题的手机和桌面开屏壁纸，减少图片加载体积。"],"date":"2026-12-12","version":"v1.7.2","bump":"patch"},
   {"version":"v1.7.1","date":"2026-12-12","bump":"patch","changes":["每日计划卡片提供「排期」「编辑」「删除」三个操作，可直接查看和修改任务清单里的原任务。"]},
