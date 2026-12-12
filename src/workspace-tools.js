@@ -1,6 +1,6 @@
-import { updateAssistantMemory } from "./assistant-memory.js?v=v1.7.4";
-import { reminderTime } from "./task-reminders.js?v=v1.7.4";
-import { createApi } from "./domain.js?v=v1.7.4";
+import { updateAssistantMemory } from "./assistant-memory.js?v=v1.8.0";
+import { reminderTime } from "./task-reminders.js?v=v1.8.0";
+import { createApi } from "./domain.js?v=v1.8.0";
 
 const fields = {
   tasks: ["title", "description", "themeId", "parentId", "status", "due", "workload", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidance", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],

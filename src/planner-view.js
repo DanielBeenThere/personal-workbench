@@ -1,10 +1,10 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.7.4";
+import { addCalendarDays } from "./date-utils.js?v=v1.8.0";
 import {
-  dayPlan, needsPlanOutcome, overduePlanDays, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
+  dayPlan, needsPlanOutcome, overduePlanDays, planEditChanged, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
   resolvedReward, rewardBalances, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.7.4";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.7.4";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.7.4";
+} from "./planner.js?v=v1.8.0";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.8.0";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.8.0";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
@@ -88,7 +88,6 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       ? `<div class="earned-value"><strong>+${esc(item.amount)}</strong><small>${esc(item.unit)}${esc(item.name)}</small></div>`
       : `<div class="earned-once"><span aria-hidden="true">✦</span> ${esc(item.name)}</div>`).join("")
       : '<p class="earned-empty">今天的第一份奖励，等你来领。</p>';
-    const pending = Object.values(plan.settled).filter(card => card.date < today && needsPlanOutcome(plan,card));
     const overdue = [...overduePlanDays(data,today)].map(([date,cards])=>dateGroup(data,plan,date,today,cards)).join("");
     const dates = Array.from({ length: ui.planDays || 7 }, (_, i) => {
       const date = addCalendarDays(start, i);
@@ -97,7 +96,6 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     return `${toolbar("今日重点")}<div class="daily-planner">${tabs()}
       <section class="earned-hero"><div><h2>今日已赚取奖励</h2><div class="earned-values">${earnedMarkup}</div></div>
       ${earnedArtwork(heroIcon)}</section>
-      ${pending.map(card => button(`确认整项任务 · ${esc(card.title)}`, "plan-outcome", "pending-plan-outcome", cardAttrs(card))).join("")}
       ${overdue}${dates}<div data-planner-tail><button type="button" class="button" data-action="plan-more">加载接下来 7 天</button></div></div>`;
   }
 
@@ -219,22 +217,24 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     const item = d.edit;
     const plan = planning(data);
     const selected = resolvedReward(plan, item.kind, item.reward);
-    const repeats = item.repeat.frequency !== "never";
+    const single = d.scope === "single";
+    const repeats = !single && item.repeat.frequency !== "never";
     const endDate = d.endMode === "date" ? item.repeat.until : "";
     const sameRepeat = d.card?.repeat.frequency === item.repeat.frequency && d.card.repeat.until === endDate;
-    const movesOnce = repeats && sameRepeat && d.card.date !== item.date;
+    const shiftsSeries = d.scope === "series" && sameRepeat && d.card.date !== item.date;
     const taskName=sourceName(data,item.taskId);
     const path=taskName?plannedTaskPath(data,item.taskId):[];
     return `<form class="editor planner-form" data-form="plan-edit">
       ${field("计划日期", "date", item.date, "date", `required min="${d.minDate}" data-plan-setting`)}
-      ${movesOnce ? '<p class="plan-form-date">改日期只移动这一次。原来的重复安排会保留。</p>' : ""}
+      ${d.scope ? `<p class="plan-form-date">${single ? "只针对本次任务" : "针对全系列任务"}</p>` : ""}
       ${select("任务类型", "kind", kinds.map(([id, label]) => option(id, label, item.kind)).join(""), 'data-plan-setting')}
       <div class="field"><span>任务内容</span>${button(`<span class="plan-chosen-task">${taskName?`<strong>${esc(taskName)}</strong>${path.length?`<small>${path.map(esc).join(" › ")}</small>`:""}`:"从任务清单选择"}</span>${rewardIcon("right", 16)}`, "plan-task-picker", "plan-field-button"+(taskName?" soft":""))}</div>
       <div class="field"><span>奖励</span>${item.kind === "none" ? '<span class="plan-static-control">无奖励</span>' : button(
         `<span>${esc(rewardText(selected))}</span>${rewardIcon("right", 16)}`, "plan-reward-picker", "plan-field-button")}</div>
-      ${select("重复", "frequency", Object.entries(repeatOptions).map(([id, label]) => option(id, label, item.repeat.frequency)).join(""), 'data-plan-setting')}
+      ${single ? '<div class="field"><span>重复</span><span class="plan-static-control">不重复</span></div>'
+        : select("重复", "frequency", Object.entries(repeatOptions).map(([id, label]) => option(id, label, item.repeat.frequency)).join(""), 'data-plan-setting')}
       ${repeats ? select("结束时间", "endMode", option("forever","无结束日期",d.endMode) + option("date","重复至指定日期",d.endMode), 'data-plan-setting') : ""}
-      ${repeats && d.endMode === "date" ? field("重复至", "until", item.repeat.until, "date", `required min="${esc(movesOnce ? d.card.date : item.date)}" data-plan-setting`) : ""}
+      ${repeats && d.endMode === "date" ? field("重复至", "until", item.repeat.until, "date", `required min="${esc(shiftsSeries ? d.card.date : item.date)}" data-plan-setting`) : ""}
       ${footer(primary("保存任务"))}</form>`;
   }
 
@@ -270,6 +270,18 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       ${button(rewardIcon("plus",21),"plan-create-task","soft planner-create-task",'aria-label="创建新任务" title="创建新任务"')}</div>
       <div class="planner-picker">${taskPicker(data,d)}</div>`);
     if (d.view === "pick-reward") return model("选择奖励", rewardPicker(plan, d), "reward-picker-sheet");
+    if (d.view === "scope") {
+      const deleting = d.operation === "delete";
+      return model(deleting ? "删除重复排期？" : "排期适用于哪些任务？", `<p>${esc(card.title)}</p>
+        <p class="muted">选择影响范围。已经完成的记录会保留。</p>
+        <form class="editor" data-form="plan-scope">
+          <fieldset class="reward-choices"><legend>影响范围</legend>
+            <label class="reward-choice"><span><input type="radio" name="scope" value="series" ${d.selected !== "single" ? "checked" : ""}>针对全系列任务</span></label>
+            <label class="reward-choice"><span><input type="radio" name="scope" value="single" ${d.selected === "single" ? "checked" : ""}>只针对本次任务</span></label>
+          </fieldset>
+          ${footer(primary(deleting ? "确认删除" : "继续"))}
+        </form>`, "plan-confirm");
+    }
     if (d.view === "delete") return model("删除当天的任务？", `<p>${esc(card.title)}</p><p class="muted">任务清单里的原任务会保留。</p>
       ${footer(button("确认删除", "plan-delete-confirm", "primary"))}`, "plan-confirm");
     if (d.view === "confirm") return model(card.date < localDay() ? "完成逾期计划？" : "完成今日计划？", `<p>${esc(card.title)}</p>
@@ -336,12 +348,12 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     }).join("");
   }
 
-  function editDialog(date, card, kind = "large", slot = null) {
+  function editDialog(date, card, kind = "large", slot = null, scopeDialog = null) {
     const edit = card ? { ...card, originalDate:card.date, repeat:{ ...card.repeat } } : {
       date, kind, slot, taskId:"", reward:{ mode:"default" }, repeat:{ frequency:"never", until:"" },
     };
     const today=localDay();
-    dialog("edit", { card, edit, minDate:date < today ? date : today, endMode:edit.repeat.until ? "date" : "forever" });
+    dialog("edit", { card, edit, scope:scopeDialog?.selected, minDate:date < today ? date : today, endMode:edit.repeat.until ? "date" : "forever" },scopeDialog);
   }
 
   function saveOutcome(d, outcome, extra = {}) {
@@ -388,8 +400,16 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     if (action === "plan-more") { ui.planDays = (ui.planDays || 7) + 7; render(); return; }
     if (action === "plan-add") { editDialog(date,null,value || "large",id === undefined ? null : Number(id)); return; }
     if (action === "plan-slot-remove") { update(draft => removeSlot(draft,date,Number(id))); render(); return; }
-    if (action === "plan-edit" && card) { editDialog(date,card); return; }
-    if (action === "plan-delete" && card) { dialog("delete",{card}); return; }
+    if (action === "plan-edit" && card) {
+      if (card.repeat.frequency !== "never") dialog("scope",{card,operation:"edit"});
+      else editDialog(date,card);
+      return;
+    }
+    if (action === "plan-delete" && card) {
+      if (!card.settledAt && card.repeat.frequency !== "never") dialog("scope",{card,operation:"delete"});
+      else dialog("delete",{card});
+      return;
+    }
     if (action === "plan-delete-confirm") { update(draft => removePlan(draft,d.card.seriesId,d.card.date)); stop(); return; }
     if (action === "plan-task-picker") { dialog("pick-task",{query:"",expanded:new Set()},d); return; }
     if (action === "plan-create-task") { createTask(d); return; }
@@ -473,20 +493,34 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     if (action === "reward-receipt-done") stop();
   }
 
+  function savePlanEdit(d) {
+    const moved = d.card && d.card.date !== d.edit.date;
+    const seriesId = update(draft => savePlan(draft,{...d.edit,scope:d.scope}));
+    if (moved) {
+      ui.dialog=null;
+      prepareDay(d.edit.date);
+      notify(`已改到 ${shortDay(d.edit.date)}`);
+      locateDay(d.edit.date,seriesId);
+    } else stop();
+  }
+
   function submit(type, form) {
     const values = Object.fromEntries(new FormData(form));
     const d = ui.dialog;
     if (type === "plan-edit") {
       d.edit.date = values.date;
       d.edit.repeat.until = d.endMode === "date" ? values.until || "" : "";
-      const moved=d.card && d.card.date!==d.edit.date;
-      const seriesId=update(draft => savePlan(draft,d.edit));
-      if(moved){
-        ui.dialog=null;
-        prepareDay(d.edit.date);
-        notify(`已改到 ${shortDay(d.edit.date)}`);
-        locateDay(d.edit.date,seriesId);
-      }else stop();
+      if (d.card && !planEditChanged(d.card,d.edit)) { stop(); return; }
+      savePlanEdit(d);
+      return;
+    }
+    if (type === "plan-scope") {
+      if (d.operation === "edit") {
+        d.selected = values.scope;
+        editDialog(d.card.date,d.card,undefined,undefined,d);
+      }
+      else { update(draft => removePlan(draft,d.card.seriesId,d.card.date,values.scope)); stop(); }
+      return;
     }
     if (type === "plan-reward") {
       const mode = values.choice;

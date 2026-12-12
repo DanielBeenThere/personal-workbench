@@ -1,4 +1,4 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.7.4";
+import { addCalendarDays } from "./date-utils.js?v=v1.8.0";
 
 export const planKinds = { large: "大任务", medium: "中任务", small: "小任务", none: "无奖励任务" };
 const kindOrder = Object.keys(planKinds);
@@ -65,7 +65,7 @@ export function resolvedReward(plan, kind, reward = { mode: "default" }) {
 }
 
 function repeatDates(date, anchor, repeat) {
-  if (date < anchor || repeat.until && date > repeat.until) return false;
+  if (repeat.until && date > repeat.until) return false;
   if (date === anchor) return true;
   switch (repeat.frequency) {
     case "daily": return true;
@@ -81,21 +81,27 @@ function repeatDates(date, anchor, repeat) {
   }
 }
 
-function hasFutureRepeat(series, date) {
-  if (!series || series.repeat.frequency === "never") return false;
-  const { until } = series.repeat;
-  if (!until) return true;
+function nextRepeatDate(series, date, through = "9999-12-31") {
+  if (series.repeat.frequency === "never") return null;
+  const until = series.repeat.until && series.repeat.until < through ? series.repeat.until : through;
   const skipped = new Set(series.skips);
-  for (let day = date; day < until;) {
+  for (let day = date < series.date ? addCalendarDays(series.date, -1) : date; day < until;) {
     day = addCalendarDays(day, 1);
-    if (!skipped.has(day) && repeatDates(day, series.date, series.repeat)) return true;
+    if (!skipped.has(day) && repeatDates(day, series.repeatAnchor || series.date, series.repeat)) return day;
   }
-  return false;
+  return null;
+}
+
+function hasFutureRepeat(plan, series, date, taskId) {
+  if (!series) return false;
+  return plan.series.some(candidate => (candidate.id === series.id ||
+    series.family && candidate.family === series.family && candidate.taskId === taskId) &&
+    nextRepeatDate(candidate, date));
 }
 
 export function needsPlanOutcome(plan, card) {
   return card.outcome === "pending" &&
-    !hasFutureRepeat(find(plan.series, card.seriesId), card.date);
+    !hasFutureRepeat(plan, find(plan.series, card.seriesId), card.date, card.taskId);
 }
 
 export function plannedTaskPath(state, taskId) {
@@ -110,7 +116,8 @@ export function occurrence(state, series, date) {
   const plan = planning(state);
   const record = plan.settled[entryKey(series.id, date)];
   if (record) return record;
-  if (series.skips.includes(date) || !repeatDates(date, series.date, series.repeat)) return null;
+  if (date < series.date || series.skips.includes(date) ||
+    !repeatDates(date, series.repeatAnchor || series.date, series.repeat)) return null;
   const config = series.overrides[date] || series;
   const task = find(state.tasks, config.taskId);
   if (!task || task.status === completed) return null;
@@ -146,28 +153,14 @@ export function dayPlan(state, date) {
 }
 
 function* datesBefore(series, today) {
-  const { frequency, until } = series.repeat;
-  const beforeEnd = day => day < today && (!until || day <= until);
-  if (frequency === "never") {
-    if (beforeEnd(series.date)) yield series.date;
+  if (series.date >= today) return;
+  if (series.repeat.frequency === "never") {
+    yield series.date;
     return;
   }
-  if (frequency === "daily" || frequency === "weekly") {
-    const step = frequency === "daily" ? 1 : 7;
-    for (let day = series.date; beforeEnd(day); day = addCalendarDays(day, step)) yield day;
-    return;
-  }
-  // Move by whole months from the original day, preserving month-end and leap-day rules.
-  const month = new Date(series.date.slice(0, 7) + "-01T00:00:00Z");
-  const anchorDay = Number(series.date.slice(8));
-  const step = frequency === "monthly" ? 1 : 12;
-  while (month.toISOString().slice(0, 10) < today) {
-    const lastDay = new Date(month);
-    lastDay.setUTCMonth(lastDay.getUTCMonth() + 1, 0);
-    const day = addCalendarDays(month.toISOString().slice(0, 10), Math.min(anchorDay, lastDay.getUTCDate()) - 1);
-    if (!beforeEnd(day)) return;
-    yield day;
-    month.setUTCMonth(month.getUTCMonth() + step);
+  const through = addCalendarDays(today, -1);
+  for (let date = addCalendarDays(series.date, -1); (date = nextRepeatDate(series,date,through));) {
+    yield date;
   }
 }
 
@@ -203,6 +196,34 @@ function ensureAvailable(state, taskId, date, except) {
   }
 }
 
+export function planEditChanged(card, edit) {
+  return ["date","taskId","kind"].some(key => card[key] !== edit[key]) ||
+    ["frequency","until"].some(key => (card.repeat[key] || "") !== (edit.repeat[key] || "")) ||
+    ["mode","typeId","amount","name"].some(key => String(card.reward[key] ?? "") !== String(edit.reward[key] ?? ""));
+}
+
+function splitRepeat(plan, previous, originalDate) {
+  const family = previous.family || previous.id;
+  const repeatAnchor = previous.repeatAnchor || previous.date;
+  const leftEnd = addCalendarDays(originalDate, -1);
+  const tailStart = nextRepeatDate(previous, originalDate);
+  if (tailStart) {
+    plan.series.push({ ...previous, id:id(), family, date:tailStart, repeatAnchor, slot:null,
+      skips:previous.skips.filter(day => day >= tailStart).concat(
+        Object.values(plan.settled).filter(entry => entry.seriesId === previous.id && entry.date >= tailStart).map(entry => entry.date)),
+      overrides:Object.fromEntries(Object.entries(previous.overrides).filter(([day]) => day >= tailStart)),
+    });
+  }
+  previous.family = family;
+  previous.repeat = { ...previous.repeat, until:leftEnd };
+  previous.overrides = Object.fromEntries(Object.entries(previous.overrides).filter(([day]) => day < originalDate));
+  const history = Object.values(plan.settled).some(record => record.seriesId === previous.id);
+  if (!history && !nextRepeatDate(previous,addCalendarDays(previous.date,-1))) {
+    plan.series = plan.series.filter(series => series !== previous);
+  }
+  return family;
+}
+
 export function savePlan(state, input) {
   const plan = editPlanning(state);
   const date = checkedDate(input.date);
@@ -220,13 +241,38 @@ export function savePlan(state, input) {
   const unchangedRepeat = previous && frequency === previous.repeat.frequency && until === previous.repeat.until;
   const moving = previous && originalDate !== date;
   const movingOnce = moving && unchangedRepeat && frequency !== "never";
-  if (until && until < date && !movingOnce) throw new Error("重复结束日期不能早于安排日期。");
+  if (until && until < date && input.scope !== "single" && !movingOnce) throw new Error("重复结束日期不能早于安排日期。");
   const repeat = movingOnce ? { frequency: "never", until: "" } : { frequency, until };
   const config = {
     taskId: input.taskId, kind: input.kind,
     reward: input.kind === "none" ? { ...none } : normalizeReward(plan, input.reward),
   };
+  if (previous && !planEditChanged(prior,{...config,date,repeat:{frequency,until}})) return previous.id;
   if (moving && plan.settled[entryKey(previous.id, date)]) throw new Error("所选日期的这项计划已完成。");
+  if (previous && previous.repeat.frequency !== "never" && frequency !== "never" && input.scope) {
+    ensureAvailable(state,config.taskId,date, input.scope === "series" || !moving ? previous.id : undefined);
+    const slot = standardSlots[prior.slot] === config.kind && !moving ? prior.slot : null;
+    if (input.scope === "single") {
+      const family = splitRepeat(plan,previous,originalDate);
+      const single = { ...config,id:id(),family,date,slot,repeat:{frequency:"never",until:""},skips:[],overrides:{} };
+      plan.series.push(single);
+      return single.id;
+    }
+    const offset = (Date.parse(date) - Date.parse(originalDate)) / 86400000;
+    const start = checkedDate(addCalendarDays(previous.date,offset));
+    const newUntil = until && until === previous.repeat.until ? checkedDate(addCalendarDays(until,offset)) : until;
+    if (newUntil && newUntil < date) throw new Error("重复结束日期不能早于安排日期。");
+    const shiftedAnchor = addCalendarDays(previous.repeatAnchor || previous.date,offset);
+    const repeat = {frequency,until:newUntil};
+    const repeatAnchor = frequency === previous.repeat.frequency && repeatDates(date,shiftedAnchor,repeat) ? shiftedAnchor : date;
+    const edits = Object.fromEntries(Object.entries(config).filter(([key,value]) =>
+      key === "reward" ? ["mode","typeId","amount","name"].some(field => prior.reward[field] !== value[field]) : prior[key] !== value));
+    const overrides = Object.fromEntries(Object.entries(previous.overrides).map(([day,value]) =>
+      [addCalendarDays(day,offset),{...value,...edits}]));
+    Object.assign(previous,edits,{date:start,repeat,repeatAnchor,overrides,skips:previous.skips.map(day=>addCalendarDays(day,offset))});
+    if (standardSlots[previous.slot] !== previous.kind) previous.slot = null;
+    return previous.id;
+  }
   ensureAvailable(state, config.taskId, date, movingOnce ? undefined : previous?.id);
   if (previous && !moving && unchangedRepeat) {
     previous.overrides[date] = config;
@@ -238,7 +284,7 @@ export function savePlan(state, input) {
     if (movingOnce) previous.skips.push(originalDate);
     else if (originalDate === previous.date || previous.repeat.frequency === "never") {
       // The ID stays the same so even already-settled later occurrences keep their history.
-      Object.assign(previous, config, { date, slot, repeat, skips: moving ? [] : previous.skips, overrides: {} });
+      Object.assign(previous, config, { date, slot, repeat, repeatAnchor:date, skips: moving ? [] : previous.skips, overrides: {} });
       return previous.id;
     } else previous.repeat.until = addCalendarDays(date < originalDate ? date : originalDate, -1);
   }
@@ -256,11 +302,21 @@ export function removeSlot(state, date, slot) {
   (plan.daySlots[date] ||= []).push(slot);
 }
 
-export function removePlan(state, seriesId, date) {
+export function removePlan(state, seriesId, date, scope) {
   const plan = editPlanning(state);
   const series = find(plan.series, seriesId);
   const card = series && occurrence(state, series, date);
   if (!card || card.settledAt) throw new Error("这项计划已不存在或已结算。");
+  if (series.repeat.frequency !== "never" && scope === "single") {
+    splitRepeat(plan,series,date);
+    return;
+  }
+  if (series.repeat.frequency !== "never" && scope === "series") {
+    if (Object.values(plan.settled).some(item => item.seriesId === seriesId)) {
+      series.repeat = {...series.repeat,until:addCalendarDays(series.date,-1)};
+    } else plan.series = plan.series.filter(item => item.id !== seriesId);
+    return;
+  }
   if (series.repeat.frequency === "never" && date === series.date
     && !Object.values(plan.settled).some(item => item.seriesId === seriesId)) {
     plan.series = plan.series.filter(item => item.id !== seriesId);
@@ -280,7 +336,7 @@ export function settlePlan(state, seriesId, date, today, now = new Date().toISOS
   }
   const earned = resolvedReward(plan, card.kind, card.reward);
   const record = { ...card, repeat: { ...card.repeat }, settledAt: now, earned,
-    outcome: hasFutureRepeat(series, date) ? "repeat" : "pending" };
+    outcome: hasFutureRepeat(plan, series, date, card.taskId) ? "repeat" : "pending" };
   plan.settled[key] = record;
   if (earned.mode !== "none") plan.ledger.push({
     id: `earn:${key}`, action: "earn", date: today, at: now, reward: earned, taskTitle: card.title,
@@ -406,6 +462,7 @@ export function validatePlanningBackup(plan) {
     !["large", "medium", "small"].every(kind => safeReward(plan.defaults[kind])) ||
     !plan.types.every(type => typeof type.id === "string" && typeof type.name === "string" && typeof type.unit === "string") ||
     !plan.series.every(series => config(series) && typeof series.id === "string" && validDate(series.date) &&
+      (!series.repeatAnchor || validDate(series.repeatAnchor)) &&
       record(series.repeat) && Object.hasOwn(repeatOptions, series.repeat.frequency) &&
       (!series.repeat.until || validDate(series.repeat.until)) && Array.isArray(series.skips) &&
       series.skips.every(validDate) && record(series.overrides) && Object.values(series.overrides).every(config)) ||

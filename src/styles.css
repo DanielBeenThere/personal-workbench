@@ -671,7 +671,6 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .earned-star.north{top:21px;right:107px}.earned-star.east{top:16px;right:14px;font-size:11px}.earned-star.south{bottom:11px;right:25px;font-size:16px}
 :root[data-theme="warm"] .earned-emblem{color:#fff4d5;background:#fff2cc28;border-color:#fff2cc65}
 :root[data-theme="warm"] .earned-ring{background:radial-gradient(circle,#fce4a466,#f0cb7212 60%,transparent 75%)}
-.pending-plan-outcome{margin:9px 0 0}
 .plan-day{padding-top:21px;scroll-margin-top:16px}
 .plan-day+.plan-day{padding-top:25px}
 .plan-day-heading{display:flex;align-items:center;justify-content:center;gap:10px;min-height:20px;margin-bottom:8px}
@@ -787,6 +786,8 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .plan-chosen-task small{font-size:12px;color:var(--sub)}
 .plan-static-control{color:var(--sub);background:var(--card)}
 .plan-confirm .planner-dialog{width:min(100%,400px)}.plan-confirm-prize{margin-top:12px}
+[data-form=plan-scope] fieldset{border:0;padding:0;margin:0;min-width:0}
+[data-form=plan-scope] legend{margin-bottom:7px;color:var(--sub);font-size:13px}
 .plan-outcome-actions{display:grid;gap:8px;margin-top:17px}
 .plan-outcome-actions .text-button{border:0;background:transparent}
 .reward-picker-sheet{place-items:end center;padding-bottom:max(16px,env(safe-area-inset-bottom))}
