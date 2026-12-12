@@ -708,10 +708,10 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .ticket-icon{flex:none;display:grid;place-items:center}
 .plan-prize strong{font-size:14px}.plan-prize strong:has(+small){font:700 18px/1.14 "Segoe UI","Microsoft YaHei",sans-serif}.plan-prize small{font-size:11px}
 .plan-no-reward{color:var(--sub);font-size:12px}
-.plan-card-actions{display:flex;align-items:center;gap:9px}
+.plan-card-actions{display:flex;flex-wrap:wrap;align-items:center;gap:5px 9px}
 .plan-card-actions:empty{display:none}.plan-ticket.is-settled .plan-card-actions{justify-content:end}
 .plan-card-actions .button{min-height:34px;font-size:12px;padding:5px 8px}
-.plan-card-actions .button:is([data-action=plan-edit],[data-action=plan-delete]){border:0;background:transparent;padding:5px 1px}
+.plan-card-actions .button:is([data-action=plan-edit],[data-action=edit-task],[data-action=plan-delete]){border:0;background:transparent;padding:5px 1px}
 .plan-card-actions [data-action=plan-delete]{color:var(--sub)}
 .plan-card-actions .primary{margin-inline-start:auto;min-width:78px;border-radius:7px;font-weight:750;background:var(--plan-outline);border-color:var(--plan-outline)}
 [data-planner-tail]{display:flex;justify-content:center;padding:9px 0}

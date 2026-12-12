@@ -1,10 +1,10 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.7.0";
+import { addCalendarDays } from "./date-utils.js?v=v1.7.1";
 import {
   dayPlan, overduePlanDays, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
   resolvedReward, rewardBalances, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.7.0";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.7.0";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.7.0";
+} from "./planner.js?v=v1.7.1";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.7.1";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.7.1";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
@@ -60,7 +60,9 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       ${done && reward.mode==="none" ? '' : subtitle(reward, done)}
       <div class="plan-card-actions">${card.settledAt
         ? (card.outcome === "pending" ? button("确认整项任务", "plan-outcome", "soft", attributes) : "")
-        : button("编辑任务", "plan-edit", "", attributes) + button("删除任务", "plan-delete", "", attributes) +
+        : button("排期", "plan-edit", "", attributes) +
+          button("编辑", "edit-task", "", `data-id="${esc(card.taskId)}"`) +
+          button("删除", "plan-delete", "", attributes) +
           (date <= today ? button("完成", "plan-complete", "primary", attributes) : "")}</div>
     </article>`;
   }
