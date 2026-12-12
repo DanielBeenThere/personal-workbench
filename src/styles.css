@@ -312,7 +312,7 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .splash-arrow::after{content:'';position:absolute;right:0;top:50%;width:6px;height:6px;border-top:1px solid;border-right:1px solid;transform:translateY(-50%) rotate(45deg)}
 .splash-screen[data-splash-device=mobile][data-mobile-tone=cool],
 .splash-screen[data-splash-device=auto][data-mobile-tone=cool]{
- --splash-text:#17304e;--splash-quote-center:22.5%;--splash-quote-space:32%;
+ --splash-text:#17304e;--splash-quote-center:21%;--splash-quote-space:32%;
  --splash-gradient:linear-gradient(180deg,#f2f9ff00 0%,#f2f9ff8a 16%,#f2f9ff88 24%,#f2f9ff00 40%,#0b254200 69%,#0b254258 100%)}
 .splash-screen[data-splash-device=mobile][data-mobile-tone=warm],
 .splash-screen[data-splash-device=auto][data-mobile-tone=warm],

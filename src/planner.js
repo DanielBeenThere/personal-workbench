@@ -1,4 +1,4 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.5.1";
+import { addCalendarDays } from "./date-utils.js?v=v1.5.2";
 
 export const planKinds = { large: "大任务", medium: "中任务", small: "小任务", none: "无奖励任务" };
 export const repeatOptions = { never: "不重复", daily: "每天", weekly: "每周", monthly: "每月", yearly: "每年" };
