@@ -1,11 +1,11 @@
-import {api,cloudWorkspace,localDay,openDeadlines,workloadUnits,assignees as people} from './domain.js?v=v1.8.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.8.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.8.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.8.0';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.8.0';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.8.0';
-import {configurePlanner} from './planner-view.js?v=v1.8.0';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.8.0';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.8.1';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.8.1';
+import {searchWorkspace} from './workspace-search.js?v=v1.8.1';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.8.1';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.8.1';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.8.1';
+import {configurePlanner} from './planner-view.js?v=v1.8.1';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.8.1';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -38,7 +38,7 @@ const ui = {
   workspaceQuery:'', searchOrigin:null, searchTheme:false
 };
 const esc = (value='') => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const icon = name => ({menu:'<span class="menu-lines" aria-hidden="true"></span>',chevron:'<span class="chevron" aria-hidden="true"></span>',star:'<span class="star" aria-hidden="true">★</span>',search:'<span class="search-icon" aria-hidden="true"></span>'}[name] || '');
+const icon = name => ({menu:'<span class="menu-lines" aria-hidden="true"></span>',chevron:'<span class="chevron" aria-hidden="true"></span>',star:'<span class="star" aria-hidden="true">★</span>',search:'<span class="search-icon" aria-hidden="true"></span>',plus:'<span class="plus-icon" aria-hidden="true"></span>'}[name] || '');
 const button = (text,action,cls='',attributes='') => `<button type="button" class="button ${cls}" data-action="${action}" ${attributes}>${text}</button>`;
 const primary = text => `<button class="button primary" type="submit">${text}</button>`;
 const field = (label,name,value='',type='text',attrs='') => `<label class="field"><span>${label}</span><input name="${name}" type="${type}" value="${esc(value)}" ${attrs}></label>`;
@@ -101,7 +101,7 @@ function taskItem(task,{card=false,kind='',pastDue=false,tree=false}={}) {
   </article>`;
   if(!expandable)return row;
   return `<div class="task-family ${tree?'tree-family':''}">${row}${expanded?`<div class="tree-children">
-    ${sorted(openChildren).map(item=>taskItem(item,{card})).join('')}
+    ${sortTasksByDue(openChildren).map(item=>taskItem(item,{card})).join('')}
     ${tree?button('新增二级任务','new-task','',`data-parent="${esc(task.id)}"`):''}
   </div>`:''}</div>`;
 }
@@ -124,26 +124,26 @@ function deadlines(data) {
 }
 
 function themeList() {
-  const {groups,themes}=state();
-  const data=[...groups,{id:'',name:'未分组'}];
-  return `<section class="theme-list card"><header><h2>战略主题</h2><div class="theme-actions">${button('编辑分组','groups')}${button('编辑主题','theme-mode',ui.editingThemes?'selected':'')}${button(icon('search'),'workspace-search','icon-button workspace-search-button','aria-label="搜索工作台" title="搜索"')}</div></header>
+  const data=strategicThemeGroups(state());
+  return `<section class="theme-list card"><header><h2>战略主题</h2><div class="theme-actions">
+  ${button('编辑分组','groups')}${button('编辑主题','theme-mode',ui.editingThemes?'selected':'',`aria-pressed="${ui.editingThemes}"`)}
+  ${ui.editingThemes?button(icon('plus'),'edit-theme','icon-button','aria-label="新建主题" title="新建主题"'):''}
+  ${button(icon('search'),'workspace-search','icon-button workspace-search-button','aria-label="搜索工作台" title="搜索"')}</div></header>
   ${data.map(group=>{
-    const items=themes.filter(theme=>theme.status!=='已完成'&&(theme.groupId||'')===group.id);
-    return items.length?`<section class="topic-group"><h3>${esc(group.name)}</h3><div>${items.map(theme=>{
+    return `<section class="topic-group"><h3>${esc(group.name)}</h3><div>${group.items.map(theme=>{
       const selected=theme.id===ui.themeId;
       const trailing=ui.editingThemes?'<span class="topic-edit-label">编辑</span>':`${selected?'<small>当前查看</small>':''}${icon('chevron')}`;
       return `<button class="topic-tile ${theme.priority?'priority':''} ${selected?'topic-selected':''}" data-action="${ui.editingThemes?'edit-theme':'open-theme'}" data-id="${esc(theme.id)}">${theme.priority?icon('star'):''}<span>${esc(theme.name)}</span>${trailing}</button>`;
-    }).join('')}</div></section>`:'';
+    }).join('')}</div></section>`;
   }).join('')}
-  <div class="theme-footer ${ui.editingThemes?'':'theme-shortcuts'}">${ui.editingThemes?button('新建主题','edit-theme','soft'):`${button('未归类项目','open-theme','','data-id=""')}${button(completedPageLabel,'navigate','','data-value="done"')}${button('灵感池','navigate','','data-value="ideas"')}`}</div>${ui.editingThemes?editConfirmation('theme-mode'):''}</section>`;
+  ${ui.editingThemes?editConfirmation('theme-mode'):`<div class="theme-footer theme-shortcuts">${button('灵感池','navigate','','data-value="ideas"')}${button(completedPageLabel,'navigate','','data-value="done"')}${button('未归类项目','open-theme','','data-id=""')}</div>`}</section>`;
 }
 
-const sorted = list => [...list].sort((a,b)=>(a.due||'9999-12-31').localeCompare(b.due||'9999-12-31'));
 function taskTree() {
   const theme=state().themes.find(item=>item.id===ui.themeId);
   const tasks=state().tasks.filter(item=>(item.themeId||null)===ui.themeId&&item.status!=='已完成');
   return `<section class="task-tree card ${theme?'linked-task-tree':''}"><header><h2>${esc(theme?.name||'未归类项目')}</h2><small>主题内任务</small>${button('新增一级任务','new-task','soft')}</header>
-  ${sorted(tasks.filter(task=>!task.parentId)).map(task=>taskItem(task,{tree:true})).join('')||empty('这个主题还没有任务。')}${button(completedPageLabel,'navigate','mobile-only','data-value="done"')}</section>`;
+  ${sortTasksByDue(tasks.filter(task=>!task.parentId)).map(task=>taskItem(task,{tree:true})).join('')||empty('这个主题还没有任务。')}${button(completedPageLabel,'navigate','mobile-only','data-value="done"')}</section>`;
 }
 
 function themes() {

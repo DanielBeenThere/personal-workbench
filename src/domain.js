@@ -1,8 +1,8 @@
-import { makeDemoContent } from "./demo-content.js?v=v1.8.0";
-import { parseLegacyBoard } from "./legacy-board.js?v=v1.8.0";
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.8.0";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.8.0";
-import { finishPlan, validatePlanningBackup } from "./planner.js?v=v1.8.0";
+import { makeDemoContent } from "./demo-content.js?v=v1.8.1";
+import { parseLegacyBoard } from "./legacy-board.js?v=v1.8.1";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.8.1";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.8.1";
+import { finishPlan, validatePlanningBackup } from "./planner.js?v=v1.8.1";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
 export const workloadUnits = ["小时", "天", "周", "月"];
@@ -16,6 +16,17 @@ export const localDay = () => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
+
+export function strategicThemeGroups({ groups, themes }) {
+  return [...groups, { id: "", name: "未分组" }].map(group => ({
+    ...group,
+    items: themes.filter(theme => theme.status !== done && (theme.groupId || "") === group.id),
+  })).filter(group => group.items.length);
+}
+
+export function sortTasksByDue(tasks) {
+  return [...tasks].sort((a,b) => (a.due || "9999-12-31").localeCompare(b.due || "9999-12-31"));
+}
 
 export function openDeadlines({ themes, tasks }, today = localDay()) {
   const entries = [

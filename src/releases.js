@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.8.1","date":"2026-12-13","bump":"patch","changes":["每日计划的编辑窗口改名为「任务排期」，任务选择器和任务清单采用相同的主题及两级任务顺序。","战略主题编辑模式把新建入口移到工具栏，确认按钮紧跟列表。战略主题底部依次是「灵感池」「已完成项目」「未归类项目」。"]},
   {"version":"v1.8.0","date":"2026-12-12","bump":"minor","changes":["重复任务点排期后可先选择修改全系列或仅修改本次，默认选全系列。选定后打开排期，保存时直接应用。","删除重复排期时也能选择全系列或仅本次。仅修改或删除本次时会保留前后排期，已完成历史和奖励流水会保留。"]},
   {"version":"v1.7.4","date":"2026-12-12","bump":"patch","changes":["重复任务完成当天计划后照常结算奖励。有后续排期时跳过整项任务完成确认。"]},
   {"version":"v1.7.3","date":"2026-12-12","bump":"patch","changes":["修复冷暖主题的手机与桌面开屏壁纸无法显示的问题。"]},

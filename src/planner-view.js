@@ -1,10 +1,11 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.8.0";
+import { addCalendarDays } from "./date-utils.js?v=v1.8.1";
+import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.8.1";
 import {
   dayPlan, needsPlanOutcome, overduePlanDays, planEditChanged, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
   resolvedReward, rewardBalances, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.8.0";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.8.0";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.8.0";
+} from "./planner.js?v=v1.8.1";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.8.1";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.8.1";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
@@ -189,15 +190,14 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       ${task.due ? `<small class="picker-due${task.due<today?' overdue':''}">截止 <time datetime="${esc(task.due)}">${esc(task.due.slice(0,4)===today.slice(0,4)?shortDay(task.due):fullDate(task.due))}</time></small>` : ""}</span>`;
     const matched = selectableTasks(data);
     const records = groupBy(matched, task => task.themeId || null);
-    const ordered = [...data.themes.map(theme => theme.id), null];
-    const actualGroups = [...new Set([...ordered, ...records.keys()])];
-    return actualGroups.map(themeId => {
+    const ordered = [...strategicThemeGroups(data).flatMap(group=>group.items), {id:null,name:"未归类项目"}];
+    return ordered.map(({id:themeId,name:theme}) => {
       const tasks = records.get(themeId);
       if (!tasks?.length) return "";
-      const theme = data.themes.find(theme => theme.id === themeId)?.name || "未归类项目";
       const parentIds = new Set(tasks.map(task => task.parentId || task.id));
-      const rows = data.tasks.filter(task => parentIds.has(task.id)).map(parent => {
-        const children = tasks.filter(task => task.parentId === parent.id);
+      const roots = data.tasks.filter(task => !task.parentId && task.status !== "已完成" && parentIds.has(task.id));
+      const rows = sortTasksByDue(roots).map(parent => {
+        const children = sortTasksByDue(tasks.filter(task => task.parentId === parent.id));
         const choice = task => button(label(task),"plan-task-select",`picker-task${task.priority?' priority':''}`,
           `data-id="${esc(task.id)}"`);
         if (!children.length) return matches(theme,parent.title,parent.description) ? choice(parent) : "";
@@ -264,7 +264,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
   function dialogView(data, d) {
     const plan = planning(data);
     const card = d.card;
-    if (d.view === "edit") return model(card ? "编辑任务内容" : "添加任务内容", planEdit(data, d));
+    if (d.view === "edit") return model(card ? "任务排期" : "添加任务内容", planEdit(data, d));
     if (d.view === "pick-task") return model("从任务清单选择", `<div class="planner-search-row">
       <label class="planner-search"><span class="search-icon" aria-hidden="true"></span><input type="search" data-plan-task-search value="${esc(d.query)}" placeholder="搜索任务或主题" aria-label="搜索任务或主题"></label>
       ${button(rewardIcon("plus",21),"plan-create-task","soft planner-create-task",'aria-label="创建新任务" title="创建新任务"')}</div>
