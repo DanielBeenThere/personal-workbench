@@ -206,11 +206,10 @@ img.avatar{border-color:var(--portrait-border);background:var(--portrait-backgro
 .theme-list header>h2{display:none}
 .theme-list>header>div,.theme-footer:not(:has(+.edit-confirm)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:min(100%,171px)}
 .theme-list>header .button,.theme-footer:not(:has(+.edit-confirm))>.button{font-size:12px;padding-inline:9px}
-.theme-list>header>.theme-actions{display:flex;flex-wrap:nowrap;align-items:center;width:auto;margin-inline:0}
-.theme-actions>.button{height:40px;min-height:40px;white-space:nowrap}
-.theme-actions>.button:not(.icon-button){min-width:89px}
-.theme-actions>.button.icon-button{width:40px;height:40px;min-height:40px;padding:0}
-.theme-actions:has(.plus-icon)>.button:not(.icon-button){min-width:0}
+.theme-list>header>.theme-actions{display:flex;flex-wrap:wrap;align-items:center;width:auto;max-width:100%;margin-inline:0}
+.theme-actions>.button{flex:none;height:40px;min-height:40px;min-width:89px;white-space:nowrap}
+.theme-action-icons{display:flex;flex:none;gap:7px}
+.theme-action-icons>.button.icon-button{width:40px;height:40px;min-height:40px;padding:0}
 .plus-icon{display:grid;place-items:center;width:16px;height:16px}
 .plus-icon::before,.plus-icon::after{content:'';grid-area:1/1;width:14px;height:2px;background:currentColor;border-radius:1px}
 .plus-icon::after{transform:rotate(90deg)}

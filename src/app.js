@@ -1,11 +1,11 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.8.1';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.8.1';
-import {searchWorkspace} from './workspace-search.js?v=v1.8.1';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.8.1';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.8.1';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.8.1';
-import {configurePlanner} from './planner-view.js?v=v1.8.1';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.8.1';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.8.2';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.8.2';
+import {searchWorkspace} from './workspace-search.js?v=v1.8.2';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.8.2';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.8.2';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.8.2';
+import {configurePlanner} from './planner-view.js?v=v1.8.2';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.8.2';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -127,8 +127,8 @@ function themeList() {
   const data=strategicThemeGroups(state());
   return `<section class="theme-list card"><header><h2>战略主题</h2><div class="theme-actions">
   ${button('编辑分组','groups')}${button('编辑主题','theme-mode',ui.editingThemes?'selected':'',`aria-pressed="${ui.editingThemes}"`)}
-  ${ui.editingThemes?button(icon('plus'),'edit-theme','icon-button','aria-label="新建主题" title="新建主题"'):''}
-  ${button(icon('search'),'workspace-search','icon-button workspace-search-button','aria-label="搜索工作台" title="搜索"')}</div></header>
+  <div class="theme-action-icons">${ui.editingThemes?button(icon('plus'),'edit-theme','icon-button','aria-label="新建主题" title="新建主题"'):''}
+  ${button(icon('search'),'workspace-search','icon-button workspace-search-button','aria-label="搜索工作台" title="搜索"')}</div></div></header>
   ${data.map(group=>{
     return `<section class="topic-group"><h3>${esc(group.name)}</h3><div>${group.items.map(theme=>{
       const selected=theme.id===ui.themeId;
