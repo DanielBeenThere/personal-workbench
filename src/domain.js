@@ -1,8 +1,8 @@
-import { makeDemoContent } from "./demo-content.js?v=v1.8.2";
-import { parseLegacyBoard } from "./legacy-board.js?v=v1.8.2";
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.8.2";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.8.2";
-import { finishPlan, validatePlanningBackup } from "./planner.js?v=v1.8.2";
+import { makeDemoContent } from "./demo-content.js?v=v1.9.0";
+import { parseLegacyBoard } from "./legacy-board.js?v=v1.9.0";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.9.0";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.9.0";
+import { finishPlan, validatePlanningBackup } from "./planner.js?v=v1.9.0";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
 export const workloadUnits = ["小时", "天", "周", "月"];
@@ -29,6 +29,7 @@ export function sortTasksByDue(tasks) {
 }
 
 export function openDeadlines({ themes, tasks }, today = localDay()) {
+  tasks = withTaskStatuses({tasks}, today).tasks;
   const entries = [
     ...themes.map(item => ({ item, kind: "theme" })),
     ...tasks.map(item => ({ item, kind: item.parentId ? "child" : "root" })),
@@ -52,9 +53,10 @@ function withTaskStatus(task, today) {
   return { ...task, status: "逾期" };
 }
 
-function withTaskStatuses(state) {
-  const today = localDay();
-  return { ...state, tasks: state.tasks.map((task) => withTaskStatus(task, today)) };
+function withTaskStatuses(state, today = localDay()) {
+  const started = new Set(state.tasks.filter(task => task.status === done).map(task => task.parentId).filter(Boolean));
+  return { ...state, tasks: state.tasks.map(task => withTaskStatus(
+    task.status === "未开始" && started.has(task.id) ? {...task,status:"进行中"} : task, today)) };
 }
 const get = (rows, id) => rows.find((row) => row.id === id);
 const nameRequired = (value, label) => {
@@ -160,6 +162,8 @@ function synchronizeParent(state, id) {
     parent.status = "进行中";
     parent.completedAt = null;
     parent.autoCompleted = false;
+  } else if (parent.status === "未开始" && children.some(task => task.status === done)) {
+    parent.status = "进行中";
   }
 }
 
@@ -265,6 +269,9 @@ function saveTask(store, input, { confirm = false } = {}) {
       completedAt: previous?.completedAt || null,
     };
     validateTask(state, task, previous);
+    if (task.status === "未开始" && state.tasks.some(child => child.parentId === task.id && child.status === done)) {
+      task.status = "进行中";
+    }
     if (task.status === done && previous?.status !== done) {
       state.tasks.filter((item) => item.parentId === task.id && item.status !== done)
         .forEach((item) => { item.parentId = null; });

@@ -273,6 +273,10 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .timeline{margin:10px 0 0 6px;padding:0 0 0 14px;border-left:1px solid var(--timeline-line);list-style:none}.timeline li{position:relative;margin-bottom:15px}.timeline li::before{content:'';position:absolute;left:-19px;top:4px;width:8px;height:8px;border-radius:50%;background:var(--accent)}.timeline strong{font-size:12px;color:var(--sub)}
 .guidance{padding:13px;border:1px solid var(--active-line);border-radius:11px;background:var(--guidance-surface)}.guidance p{margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .form-footer{display:flex;justify-content:flex-end;gap:8px;align-items:center;flex-wrap:wrap}.form-footer>.danger{margin-right:auto}
+.task-exit-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:18px}
+.task-exit-actions>.button{flex:none;min-height:44px;padding:8px 0;font-size:clamp(12px,4.25vw,14px);white-space:nowrap}
+.task-exit-actions>.text-button{border:0;font-weight:600}
+.task-exit-actions>.primary{padding-inline:clamp(14px,5vw,22px)}
 .form-footer:has(>[data-action=task-to-idea])>.danger{margin-right:0}
 .form-footer>[data-action=task-to-idea]{margin-inline-end:auto;font-weight:650;white-space:nowrap}
 .reference-row{display:grid;grid-template-columns:1fr 1fr auto;align-items:end;gap:8px;margin-bottom:10px}
@@ -678,6 +682,11 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .plan-day-heading{display:flex;align-items:center;justify-content:center;gap:10px;min-height:20px;margin-bottom:8px}
 .plan-day-heading::before,.plan-day-heading::after{content:"";height:1px;background:var(--plan-divider);flex:1}
 .plan-date-caption{display:flex;align-items:baseline;justify-content:center;gap:6px;min-width:0;white-space:nowrap}
+.plan-date-picker{position:relative;display:inline-block;cursor:pointer}
+.plan-date-picker:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:3px;border-radius:3px}
+.plan-date-picker>input{position:absolute;inset:0;opacity:0;min-height:0;cursor:pointer}
+.plan-date-picker>input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;cursor:pointer}
+.plan-day-heading{scroll-margin-top:16px}
 .plan-day-heading h2{margin:0;font-size:13px;line-height:1.2;font-variant-numeric:tabular-nums;letter-spacing:.01em}
 .plan-day-heading small,.plan-date-overdue{font-size:11px;line-height:1.2}
 .plan-day-heading small{color:var(--sub)}

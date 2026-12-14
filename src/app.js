@@ -1,11 +1,12 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.8.2';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.8.2';
-import {searchWorkspace} from './workspace-search.js?v=v1.8.2';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.8.2';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.8.2';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.8.2';
-import {configurePlanner} from './planner-view.js?v=v1.8.2';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.8.2';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.9.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.9.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.9.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.9.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.9.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.9.0';
+import {configurePlanner} from './planner-view.js?v=v1.9.0';
+import {plannedTaskPath} from './planner.js?v=v1.9.0';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.9.0';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -76,7 +77,7 @@ function sidebar() {
   </aside>`;
 }
 
-function taskItem(task,{card=false,kind='',pastDue=false,tree=false}={}) {
+function taskItem(task,{card=false,kind='',pastDue=false,tree=false,deadlinePath=null}={}) {
   const isTheme=kind==='theme';
   const root=!isTheme&&!task.parentId;
   const children=root?state().tasks.filter(item=>item.parentId===task.id):[];
@@ -87,7 +88,9 @@ function taskItem(task,{card=false,kind='',pastDue=false,tree=false}={}) {
   const status=task.status==='等待中'?'waiting':task.status==='逾期'?'overdue':'';
   const kindLabel=isTheme?'战略主题':task.parentId?'二级任务':kind==='root'?'一级任务':'';
   const due=task.due?(pastDue?`<span class="overdue">${esc(task.due)}</span>`:esc(task.due)):'';
-  const details=`<p>${kindLabel?kindLabel+' · ':''}<span class="${status}">${esc(task.status)}</span>${progress===null?'':' · 完成进度 '+progress+'%'}${due?' · '+due:''}</p>`;
+  const path=deadlinePath?.map(esc).join(' › ');
+  const detailPrefix=deadlinePath?path:kindLabel;
+  const details=`<p>${detailPrefix?detailPrefix+' · ':''}<span class="${status}">${esc(task.status)}</span>${deadlinePath?'':`${progress===null?'':' · 完成进度 '+progress+'%'}${due?' · '+due:''}`}</p>`;
   const summary=String(task.guidance?.summary??'').trim();
   const title=`${task.priority?icon('star'):''}<span class="task-title">${esc(isTheme?task.name:task.title)}</span>`;
   const heading=expandable?button(icon('chevron')+title,'expand',`task-disclosure ${expanded?'expanded':''}`,
@@ -95,13 +98,13 @@ function taskItem(task,{card=false,kind='',pastDue=false,tree=false}={}) {
   const row=`<article class="task-card ${task.priority?'priority':''} ${card?'today-card':''}">
    <div class="task-copy"><h3>${heading}</h3>
    ${details}
-   ${summary?`<p class="task-guidance-title">${esc(summary)}</p>`:''}
+   ${!deadlinePath&&summary?`<p class="task-guidance-title">${esc(summary)}</p>`:''}
    </div>
    ${button(isTheme?'查看主题':card?'查看任务':'编辑',isTheme?'edit-theme':'edit-task',task.priority?'soft':'',`data-id="${esc(task.id)}"`)}
   </article>`;
   if(!expandable)return row;
   return `<div class="task-family ${tree?'tree-family':''}">${row}${expanded?`<div class="tree-children">
-    ${sortTasksByDue(openChildren).map(item=>taskItem(item,{card})).join('')}
+    ${sortTasksByDue(openChildren).map(item=>taskItem(item,{card,deadlinePath:deadlinePath?[...deadlinePath,task.title]:null})).join('')}
     ${tree?button('新增二级任务','new-task','',`data-parent="${esc(task.id)}"`):''}
   </div>`:''}</div>`;
 }
@@ -118,7 +121,8 @@ function deadlines(data) {
     const yearHeading=year===currentYear?'':`<h2 class="deadline-year">${year} 年</h2>`;
     currentYear=year;
     return `${yearHeading}<section class="deadline-day"><h3><time datetime="${day}"${pastDue?' class="overdue"':''}>${month} 月 ${date} 日</time><small>${day===today?'今天 · ':''}${deadlineWeekday.format(new Date(day))}</small></h3>
-      <div class="deadline-entries">${entries.map(({item,kind})=>taskItem(item,{card:true,kind,pastDue})).join('')}</div></section>`;
+      <div class="deadline-entries">${entries.map(({item,kind})=>
+        taskItem(item,{card:true,kind,pastDue,deadlinePath:kind==='theme'?[]:plannedTaskPath(data,item.id)})).join('')}</div></section>`;
   }).join('');
   return `${toolbar('今日重点')}<section class="deadline-list plan-deadlines">${planner.tabs()}${sections||empty('暂无有截止日期的任务。')}</section>`;
 }
@@ -284,6 +288,14 @@ function dialogHTML(d,underlay=false) {
   }
   const converting=d.kind==='confirm'&&Number.isInteger(d.promotedCount);
   if(d.kind==='task'){title=d.parent?.view==='pick-task'?'新建任务':'编辑任务';content=taskForm(d.item);extra='task-dialog';}
+  if(d.kind==='unsaved-task'){
+    title='保存任务修改？';
+    content=`<p class="muted">任务有未保存的修改。</p><footer class="task-exit-actions">
+      ${button('继续编辑','close-dialog','text-button')}
+      ${button('不保存','task-discard-exit','text-button')}
+      ${button('保存并离开','task-save-exit','primary')}
+    </footer>`;
+  }
   if(d.kind==='theme'){title=d.item.id?'修改主题':'新建主题';content=themeForm(d.item);extra='task-dialog';}
   if(d.kind==='group'){title=d.item.id?'编辑分组':'新建分组';content=`<form class="editor" data-form="group">${field('组名','name',d.item.name,'text','required')}<footer class="form-footer">${d.item.id?button('删除分组','delete-group','danger'):''}${button('取消','close-dialog')}${primary('保存')}</footer></form>`;}
   if(d.kind==='progress'){title='新增任务进展';content=`<form class="editor" data-form="progress">${area('输入这次进展','body','','rows="7" required')}${primary('确认添加')}</form>`;extra='task-dialog';}
@@ -595,6 +607,10 @@ function render(origin) {
   if(underlay&&background)underlay.scrollTop=dialogPositions.get(background)||0;
   const dialog=app.querySelector('.dialog[role=dialog]');
   if(dialog&&ui.dialog)dialog.scrollTop=dialogPositions.get(ui.dialog)||0;
+  if(ui.dialog?.kind==='task'&&ui.dialog.original===undefined){
+    const form=dialog?.querySelector('[data-form="task"]');
+    if(form)ui.dialog.original=JSON.stringify(applyTaskFields(form));
+  }
   if(returning||outside){
     const origin=dialogTriggers.get(focusedDialog);
     const scope=dialog||app;
@@ -650,6 +666,7 @@ function notify(message) {
   notify.timer=setTimeout(()=>{ui.toast=''; app.querySelector('.toast')?.remove();},2800);
 }
 function navigate(value) {
+ if(askBeforeTaskExit(()=>navigate(value)))return;
  if(value==='done'&&ui.page!=='done'){
   ui.completedOrigin={page:ui.page,themeId:ui.themeId,mobileTree:ui.mobileTree,editingThemes:ui.editingThemes};
  }else if(value!=='done')ui.completedOrigin=null;
@@ -660,6 +677,7 @@ function navigate(value) {
  render();
 }
 function openSettings(){
+  if(askBeforeTaskExit(()=>{ui.dialog=null;openSettings();}))return;
   if(!ui.section||ui.section==='groups'){
     const page=app.querySelector('.page');
     ui.settingsOrigin={
@@ -687,12 +705,22 @@ const openTask = (id,parent=null,idea=null,picker=null) => {
  render();
 };
 const close = () => {ui.dialog=ui.dialog?.parent||null;render();};
+function askBeforeTaskExit(leave) {
+ const editor=ui.dialog;
+ if(editor?.kind!=='task'||editor.original==null)return false;
+ readTaskDraft();
+ if(editor.original===JSON.stringify(editor.item))return false;
+ ui.dialog={kind:'unsaved-task',parent:editor,leave};
+ render();
+ return true;
+}
+const requestClose=()=>{if(!askBeforeTaskExit(close))close();};
 function goBack() {
  if(ui.splashPreview){ui.splashPreview=false;render();return;}
  if(ui.sidebar){toggleMobileSidebar();return;}
  if(ui.dialog){
   if(ui.dialog.kind==='celebration')ui.dialog=ui.dialog.background?.parent||null;
-  else {close();return;}
+  else {requestClose();return;}
  }else if(ui.section==='splash-position'){
   ui.splashPosition=null;
   ui.section='splash';
@@ -745,12 +773,19 @@ function applyTaskFields(form) {
  return item;
 }
 
-async function saveTask(task,confirm=false){
+async function saveTask(task,confirm=false,onSaved){
  const editor=ui.dialog?.kind==='task'?ui.dialog:ui.dialog?.parent;
  const prior=state().tasks.find(t=>t.id===task.id);
  const result=await api.tasks.save(task,{confirm});
- if(!result.ok && result.code==='CONFIRM_REQUIRED'){confirmation(task.parentId?'确认完成二级任务？':'确认完成一级任务？',task.title,()=>saveTask(task,true),ui.dialog,result.affected,true);return;}
+ if(!result.ok && result.code==='CONFIRM_REQUIRED'){confirmation(task.parentId?'确认完成二级任务？':'确认完成一级任务？',task.title,()=>saveTask(task,true,onSaved),ui.dialog,result.affected,true);return;}
  if(!result.ok)throw new Error(result.message||'保存失败');
+ if(onSaved){
+  editor.original=null;
+  ui.dialog=editor;
+  if(!task.id&&task.ideaId)ui.idea=null;
+  onSaved();
+  return;
+ }
  if(editor?.parent?.view==='pick-task'){
   const picker=editor.parent;
   if(result.item.status==='已完成'){
@@ -888,8 +923,17 @@ app.addEventListener('click',async event=>{
   if(action==='history-tab'){ui.doneTab=value;render();return;}
   if(action==='history-more'){moreHistory();return;}
   if(action==='release-history-more'){moreReleaseHistory(target);return;}
-  if(action==='dismiss-overlay'){if(backdrop?.released&&backdrop.target===target&&event.target===target)close();return;}
-  if(action==='close-dialog'){close();return;}
+  if(action==='dismiss-overlay'){if(backdrop?.released&&backdrop.target===target&&event.target===target)requestClose();return;}
+  if(action==='close-dialog'){requestClose();return;}
+  if(action==='task-discard-exit'||action==='task-save-exit'){
+   const {parent,leave}=ui.dialog;
+   if(action==='task-discard-exit'){parent.original=null;ui.dialog=parent;leave();return;}
+   target.disabled=true;
+   ui.dialog=parent;
+   render();
+   if(app.querySelector('[data-form="task"]')?.reportValidity())await saveTask(parent.item,false,leave);
+   return;
+  }
   if(action==='confirm'){await ui.dialog.run();return;}
   if(action==='task-to-idea'){requestTaskConversion(target.form);return;}
   if(action==='delete-task'){readTaskDraft();confirmation('删除任务？','确认后移除此任务。',async()=>{await api.tasks.remove(ui.dialog.parent.item.id);ui.dialog=null;render();});return;}
@@ -944,6 +988,7 @@ app.addEventListener('change',async event=>{
  if(input.matches('[data-onchange]'))settingsAction(input.dataset.onchange,helpers,event).catch(error=>notify(error.message));
 });
 app.addEventListener('input',event=>{
+ if(ui.dialog?.kind==='task'&&event.target.form?.dataset.form==='task')applyTaskFields(event.target.form);
  planner.input(event.target);
  updateSplashDraft(event.target,ui);
  if(event.target.form?.dataset.form==='assistant')syncAssistant(ui);
@@ -971,6 +1016,13 @@ window.addEventListener('scroll',()=>{
  const tail=app.querySelector('[data-agent-log-tail]');
  if(tail&&tail.getBoundingClientRect().bottom<=innerHeight)void settingsAction('agent-log-more',helpers,{target:tail});
 },{passive:true});
+window.addEventListener('beforeunload',event=>{
+ const editor=ui.dialog?.kind==='task'?ui.dialog:ui.dialog?.parent;
+ if(editor?.kind==='task'&&editor.original!=null&&editor.original!==JSON.stringify(editor.item)){
+  event.preventDefault();
+  event.returnValue='';
+ }
+});
 app.addEventListener('keydown',event=>{
  const input=event.target;
  if(event.key!=='Enter'||!input.matches('.chat-input')||event.isComposing||event.keyCode===229)return;
@@ -1023,7 +1075,7 @@ document.addEventListener('keydown',event=>{
   entries[i]?.focus();
   return;
  }
- if(event.key==='Escape'){if(ui.splashPreview)goBack();else if(ui.sidebar)toggleMobileSidebar();else if(ui.dialog)close();else if(ui.chat){closeAssistantChat(ui);render();}return;}
+ if(event.key==='Escape'){if(ui.splashPreview)goBack();else if(ui.sidebar)toggleMobileSidebar();else if(ui.dialog)requestClose();else if(ui.chat){closeAssistantChat(ui);render();}return;}
  if(event.key!=='Tab'||!ui.dialog&&!ui.sidebar)return;
  const dialog=app.querySelector(ui.sidebar?'.sidebar-open:not([inert])':'.dialog[role=dialog]');
  if(!dialog)return;

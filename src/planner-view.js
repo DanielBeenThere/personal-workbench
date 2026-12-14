@@ -1,11 +1,11 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.8.2";
-import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.8.2";
+import { addCalendarDays } from "./date-utils.js?v=v1.9.0";
+import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.9.0";
 import {
   dayPlan, needsPlanOutcome, overduePlanDays, planEditChanged, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
   resolvedReward, rewardBalances, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.8.2";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.8.2";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.8.2";
+} from "./planner.js?v=v1.9.0";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.9.0";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.9.0";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
@@ -68,20 +68,20 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     </article>`;
   }
 
-  function dateGroup(data, plan, date, today, cards) {
-    const late = date < today;
+  function dateGroup(data, plan, date, today, cards, emptyPast = false) {
+    const late = date < today && !emptyPast;
     return `<section class="plan-day" data-plan-date="${date}" aria-labelledby="plan-${date}">
       <header class="plan-day-heading"><div class="plan-date-caption">
-        <h2 id="plan-${date}"><time datetime="${date}">${fullDate(date)}</time></h2>
+        <h2><label class="plan-date-picker"><time id="plan-${date}" datetime="${date}">${fullDate(date)}</time>
+          <input type="date" value="${date}" max="9999-12-25" aria-label="选择日期并跳转" data-plan-jump data-action="plan-calendar"></label></h2>
         <small>${shortWeekday.format(new Date(date))}${date === today ? ' · 今天' : ''}</small>
         ${late ? '<strong class="plan-date-overdue">逾期</strong>' : ""}</div></header>
-      <div class="plan-day-cards">${cards.map(card => planCard(data,plan,card,date,today)).join("")}</div>
-      <footer>${button(rewardIcon("plus",15) + " 添加任务","plan-add","plan-add-day",`data-parent="${date}"`)}</footer></section>`;
+      <div class="plan-day-cards">${emptyPast ? empty("这一天没有未完成的计划。") : cards.map(card => planCard(data,plan,card,date,today)).join("")}</div>
+      ${emptyPast ? "" : `<footer>${button(rewardIcon("plus",15) + " 添加任务","plan-add","plan-add-day",`data-parent="${date}"`)}</footer>`}</section>`;
   }
 
   function todayView(data) {
     const today = localDay();
-    const start = ui.planStart > today ? ui.planStart : today;
     const plan = planning(data);
     const earned = rewardBalances(plan, today);
     const heroIcon = earned[0]?.icon || "game";
@@ -89,9 +89,12 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       ? `<div class="earned-value"><strong>+${esc(item.amount)}</strong><small>${esc(item.unit)}${esc(item.name)}</small></div>`
       : `<div class="earned-once"><span aria-hidden="true">✦</span> ${esc(item.name)}</div>`).join("")
       : '<p class="earned-empty">今天的第一份奖励，等你来领。</p>';
-    const overdue = [...overduePlanDays(data,today)].map(([date,cards])=>dateGroup(data,plan,date,today,cards)).join("");
+    const overdueDays = overduePlanDays(data,today);
+    if(ui.planStart && ui.planStart < today && !overdueDays.has(ui.planStart)) overdueDays.set(ui.planStart,null);
+    const overdue = [...overdueDays].sort(([a],[b])=>a.localeCompare(b))
+      .map(([date,cards])=>dateGroup(data,plan,date,today,cards,!cards)).join("");
     const dates = Array.from({ length: ui.planDays || 7 }, (_, i) => {
-      const date = addCalendarDays(start, i);
+      const date = addCalendarDays(today, i);
       return dateGroup(data,plan,date,today,dayPlan(data,date));
     }).join("");
     return `${toolbar("今日重点")}<div class="daily-planner">${tabs()}
@@ -375,19 +378,20 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
   }
 
   function prepareDay(date) {
-    if(!app.querySelector(`[data-plan-date="${CSS.escape(date)}"]`)){
-      ui.planStart=date;
-      ui.planDays=7;
-    }
+    if(app.querySelector(`[data-plan-date="${CSS.escape(date)}"]`))return false;
+    const daysAhead = (Date.parse(date) - Date.parse(localDay())) / 86400000;
+    ui.planStart=date;
+    ui.planDays=Math.max(ui.planDays || 7,daysAhead + 7);
+    return true;
   }
 
-  function locateDay(date,seriesId) {
+  function locateDay(date,seriesId,focusDate = false) {
     requestAnimationFrame(()=>{
       const day=app.querySelector(`[data-plan-date="${CSS.escape(date)}"]`);
       const card=seriesId&&day?.querySelector(`[data-plan-series="${CSS.escape(seriesId)}"]`);
       const target=card||day?.querySelector(".plan-day-heading");
-      target?.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
-      (card?.querySelector(".button")||day?.querySelector(".plan-add-day"))?.focus({preventScroll:true});
+      target?.scrollIntoView({block:focusDate?"start":"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
+      (focusDate?day?.querySelector("[data-plan-jump]"):card?.querySelector(".button")||day?.querySelector(".plan-add-day"))?.focus({preventScroll:true});
     });
   }
 
@@ -396,6 +400,10 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     const data = state();
     const d = ui.dialog;
     const card = date && id && dayPlan(data, date).find(item => item.seriesId === id);
+    if (action === "plan-calendar") {
+      try { target.showPicker?.(); } catch { /* The native date control handles the click. */ }
+      return;
+    }
     if (action === "plan-tab") { if (ui.page !== value) { ui.page = value; render(); } return; }
     if (action === "plan-more") { ui.planDays = (ui.planDays || 7) + 7; render(); return; }
     if (action === "plan-add") { editDialog(date,null,value || "large",id === undefined ? null : Number(id)); return; }
@@ -550,6 +558,14 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
 
   function change(input) {
     const d = ui.dialog;
+    if (input.matches("[data-plan-jump]")) {
+      if (!input.value || !input.validity.valid) return;
+      const date = input.value;
+      if(prepareDay(date))render();
+      else input.value=input.defaultValue;
+      locateDay(date,undefined,true);
+      return;
+    }
     if (input.matches("[data-plan-setting]")) {
       const { name,value } = input;
       if (name === "date") {
