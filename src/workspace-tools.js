@@ -1,6 +1,7 @@
-import { updateAssistantMemory } from "./assistant-memory.js?v=v1.9.0";
-import { reminderTime } from "./task-reminders.js?v=v1.9.0";
-import { createApi } from "./domain.js?v=v1.9.0";
+import { updateAssistantMemory } from "./assistant-memory.js?v=v1.10.0";
+import { reminderTime } from "./task-reminders.js?v=v1.10.0";
+import { applyTodayFocus, createApi, localDay } from "./domain.js?v=v1.10.0";
+import { runPlanningTool } from "./planning-tools.js?v=v1.10.0";
 
 const fields = {
   tasks: ["title", "description", "themeId", "parentId", "status", "due", "workload", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidance", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],
@@ -36,7 +37,7 @@ const queryValue = (item, key) => {
 };
 
 export const hasWorkspaceControl = text =>
-  /WORKBENCH_ACTION|<\/?result\b|<[^<>\n]*\bDSML\b|"(?:requested_operations|tool_call_id)"\s*:|"(?:name|tool)"\s*:\s*"(?:read_workspace|change_workspace|assistant_memory)"\s*[,}]/i.test(text);
+  /WORKBENCH_ACTION|<\/?result\b|<[^<>\n]*\bDSML\b|"(?:requested_operations|tool_call_id)"\s*:|"(?:name|tool)"\s*:\s*"(?:read_workspace|change_workspace|assistant_memory|manage_outlook_calendar|set_today|read_planning|change_planning|change_rewards)"\s*[,}]/i.test(text);
 
 const exists = (values, id) => values.some(item => item.id === id);
 const label = item => item.title || item.name || "";
@@ -107,7 +108,7 @@ function read(state, args) {
     const item = records.find(entry => entry.id === id);
     if (!item) throw new Error("找不到该记录。");
     if (select) return project(item);
-    return { ...summary(item), description: item.description?.slice(0, 1000), body: item.body?.slice(0, 1000),
+    return { ...project(item), description: item.description?.slice(0, 1000), body: item.body?.slice(0, 1000),
       prerequisites: item.prerequisites, updates: item.updates?.slice(-5).map(({ at, body }) => ({ at, body: body?.slice(0, 200) })),
       guidance: item.guidance ? { summary: item.guidance.summary?.slice(0, 250), prompt: item.guidance.prompt?.slice(0, 1500) } : undefined };
   }
@@ -177,6 +178,17 @@ function validatedFields(state, entity, input) {
 export async function runWorkspaceTool(api, name, args, requestConfirmation, context = {}) {
   const state = api.store.get();
   if (!state.session) throw new Error("请先登录。");
+  if (name === "today") return api.tasks.today().map(({id, title, status, due}) => ({id, title, status, due}));
+  if (name === "set_today" || ["read_planning", "change_planning", "change_rewards"].includes(name)) {
+    const operation = () => name === "set_today"
+      ? api.store.update(draft => ({ ok: true, updated: applyTodayFocus(draft, args.taskIds), taskIds: args.taskIds }))
+      : runPlanningTool(api, name, args, context.today ?? localDay());
+    if (name === "read_planning") return operation();
+    return requestConfirmation(name === "set_today" ? "更新今日重点？" : "确认修改每日计划或奖励？", () => {
+      if (api.store.get().account.email !== state.account.email) throw new Error("当前账号已变化。");
+      return operation();
+    });
+  }
   if (name === "assistant_memory") {
     const change = args || {};
     if (change.action === "used") return updateAssistantMemory(api, change);

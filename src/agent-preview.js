@@ -1,14 +1,13 @@
-import { createLocalAgent } from "./integrations.js?v=v1.9.0";
-import { runWorkspaceTool } from "./workspace-tools.js?v=v1.9.0";
-import { memoryMarkdown } from "./assistant-memory.js?v=v1.9.0";
-import { applyTodayFocus } from "./domain.js?v=v1.9.0";
+import { createLocalAgent } from "./integrations.js?v=v1.10.0";
+import { runWorkspaceTool } from "./workspace-tools.js?v=v1.10.0";
+import { memoryMarkdown } from "./assistant-memory.js?v=v1.10.0";
 
 export const agentPermissions = [
-  ["read", "读取工作台", "筛选和查看分组、主题、任务、灵感、今日重点与完成记录。"],
-  ["edit", "新建与编辑", "维护任务、主题、分组与灵感，更新重点、期限和指导，并发布今日重点清单。"],
+  ["read", "读取工作台", "查看分组、主题、任务、灵感、今日重点、完成记录、每日计划与奖励。"],
+  ["edit", "新建与编辑", "维护任务、主题、分组、灵感、今日重点、每日计划和奖励。"],
   ["execute", "领取与写回执", "查看待领任务、接手、释放、追加进展和提交回执。"],
   ["assign", "分配任务", "通过「交给谁来做」为新任务或已有任务设置执行人。"],
-  ["remove", "删除与归入灵感池", "删除可管理的记录，或将任务归入灵感池。"],
+  ["remove", "删除与归入灵感池", "删除可管理的记录、计划与奖励类型，或将任务归入灵感池。"],
   ["memory", "更新长期记忆", "查看或维护当前账号的长期偏好。"],
 ];
 const ids = agentPermissions.map(([id]) => id);
@@ -74,7 +73,7 @@ export function previewOperationPage(state, { agentId = "", before, limit = 6 } 
   return { records, next: rows.length > size ? { at: last.at, id: last.id } : null };
 }
 
-export async function runPreviewAgent(api, id, tool, input = {}) {
+export async function runPreviewAgent(api, id, tool, input = {}, context = {}) {
   const state = api.store.get();
   const agent = previewConnections(state).find(item => item.id === id && !item.revoked);
   if (!agent) throw new Error("Agent 连接无效或已撤销。");
@@ -86,18 +85,18 @@ export async function runPreviewAgent(api, id, tool, input = {}) {
     allow("memory");
     return { markdown: memoryMarkdown(state.settings) };
   }
-  if (tool === "read_workspace" || tool === "today") {
+  if (["read_workspace", "today", "read_planning"].includes(tool)) {
     allow("read");
-    if (tool === "read_workspace") return runWorkspaceTool(api, tool, input);
-    return api.tasks.today().map(({id, title, status, due}) => ({id, title, status, due}));
+    return runWorkspaceTool(api, tool, input, undefined, context);
   }
-  if (tool === "set_today") {
-    allow("edit");
-    return api.store.update(draft => {
-      const updated=applyTodayFocus(draft,input.taskIds);
-      if (updated) record(draft,agent,"更新今日重点",{title:input.taskIds.length?`${input.taskIds.length} 项任务`:"清空清单"});
-      return {ok:true,updated,taskIds:input.taskIds};
-    });
+  if (["set_today", "change_planning", "change_rewards"].includes(tool)) {
+    allow(["remove", "remove_slot", "remove_type"].includes(input.action) && tool !== "set_today" ? "remove" : "edit");
+    const result = await runWorkspaceTool(api, tool, input, (_message, perform) => perform(), context);
+    if (tool !== "set_today" || result.updated) {
+      const action = tool === "set_today" ? "更新今日重点" : tool === "change_planning" ? "修改每日计划" : "修改奖励";
+      api.store.update(draft => record(draft, agent, action));
+    }
+    return result;
   }
   const task = state.tasks.find(item => item.id === input.taskId);
   const execution = createLocalAgent(api.store, {

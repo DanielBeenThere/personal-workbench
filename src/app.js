@@ -1,12 +1,12 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.9.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.9.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.9.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.9.0';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.9.0';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.9.0';
-import {configurePlanner} from './planner-view.js?v=v1.9.0';
-import {plannedTaskPath} from './planner.js?v=v1.9.0';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.9.0';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.10.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.10.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.10.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.10.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.10.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.10.0';
+import {configurePlanner} from './planner-view.js?v=v1.10.0';
+import {plannedTaskPath} from './planner.js?v=v1.10.0';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.10.0';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
