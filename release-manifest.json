@@ -1,6 +1,14 @@
 {
-  "version": "v1.10.0",
+  "version": "v1.10.1",
   "releases": [
+    {
+      "version": "v1.10.1",
+      "date": "2026-12-15",
+      "bump": "patch",
+      "changes": [
+        "MCP 授权跳过开屏。确认授权后显示中英双语提示，再返回 Agent。"
+      ]
+    },
     {
       "version": "v1.10.0",
       "date": "2026-12-15",

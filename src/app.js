@@ -1,12 +1,12 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.10.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.10.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.10.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.10.0';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.10.0';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.10.0';
-import {configurePlanner} from './planner-view.js?v=v1.10.0';
-import {plannedTaskPath} from './planner.js?v=v1.10.0';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.10.0';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.10.1';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.10.1';
+import {searchWorkspace} from './workspace-search.js?v=v1.10.1';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.10.1';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.10.1';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.10.1';
+import {configurePlanner} from './planner-view.js?v=v1.10.1';
+import {plannedTaskPath} from './planner.js?v=v1.10.1';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.10.1';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -541,7 +541,7 @@ function render(origin) {
       : authView(helpers)+cloudStatusNotice();
     return;
   }
-  const startup=needsSplash(data.settings,splashOwner);
+  const startup=needsSplash(data.settings,splashOwner,ui.section);
   if(startup||ui.splashPreview){
     const opening=!app.querySelector('.splash-full');
     historyObserver?.disconnect();
@@ -1101,6 +1101,11 @@ window.addEventListener('workbench-cloud-status',()=>{
 api.store.subscribe(next=>{
  queueMicrotask(()=>{
   const changedAccount=syncAssistantSession(ui,next);
+  if(changedAccount){
+   clearTimeout(ui.agentConsentApproved?.timer);
+   ui.agentConsentApproved=null;
+   ui.agentConsent=null;
+  }
   if(changedAccount&&next.session)void refreshAgentConnections(helpers);
   if(!changedAccount&&(next.revision===lastRenderedRevision||ui.dialog&&next.session))return;
   if(!next.session){ui.dialog=null;ui.chat=null;}

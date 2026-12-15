@@ -1,6 +1,6 @@
-import { agentPermissions, connectPreviewAgent, previewConnections, previewOperationPage, runPreviewAgent, updatePreviewConnection } from "./agent-preview.js?v=v1.10.0";
-import { cloudWorkspace } from "./domain.js?v=v1.10.0";
-import { supabaseUrl } from "./cloud-config.js?v=v1.10.0";
+import { agentPermissions, connectPreviewAgent, previewConnections, previewOperationPage, runPreviewAgent, updatePreviewConnection } from "./agent-preview.js?v=v1.10.1";
+import { cloudWorkspace } from "./domain.js?v=v1.10.1";
+import { supabaseUrl } from "./cloud-config.js?v=v1.10.1";
 
 const clientName = new URLSearchParams(globalThis.location?.search).get("testAgent");
 const authorizationId = new URLSearchParams(globalThis.location?.search).get("authorization_id");
@@ -53,6 +53,10 @@ export function agentPreviewView(h) {
  const active=connections.filter(entry=>!entry.revoked&&(!cloudWorkspace||entry.connected));
  switch(ui.section) {
  case "agent-consent":{
+  if(ui.agentConsentApproved) return `${toolbar("授权成功")}<div class="settings-stack"><section class="settings-card">
+   <div role="status"><p>已授权，正在返回 Agent 完成连接。</p>
+   <p lang="en" class="muted">Authorization approved. Returning to the Agent to finish connecting.</p></div>
+   ${button("返回 Agent","agent-consent-return","primary")}</section></div>`;
   const details=ui.agentConsent;
   return `${toolbar("授权 Agent")}${details?.error?empty(esc(details.error)):details?`<form data-form="agent-consent" class="settings-stack">
    <section class="settings-card"><h2>${esc(details.name)}</h2><p class="muted">申请访问当前工作台账号</p>
@@ -122,15 +126,16 @@ export async function refreshAgentConnections(h){
  if(!owner||ui.agentRefreshOwner===owner)return;
  ui.agentRefreshOwner=owner;
  try{
-  const connections=await cloudWorkspace.agentRequest("connections");
-  if(cloudWorkspace.getAccountId()===owner&&JSON.stringify(connections)!==JSON.stringify(ui.cloudAgents)){
-   ui.cloudAgents=connections; if(!ui.dialog)render();
-  }
-  if(ui.section==="agent-consent"&&!ui.agentConsent&&cloudWorkspace.getAccountId()===owner){
+  if(ui.section==="agent-consent"){
+   if(ui.agentConsent||ui.agentConsentApproved)return;
    const result=await cloudWorkspace.agentRequest("consent-details",{authorizationId});
    if(cloudWorkspace.getAccountId()!==owner||ui.section!=="agent-consent")return;
    if(result.redirectUrl){location.assign(result.redirectUrl);return;}
-   ui.agentConsent=result;render();
+   ui.agentConsent=result;render();return;
+  }
+  const connections=await cloudWorkspace.agentRequest("connections");
+  if(cloudWorkspace.getAccountId()===owner&&JSON.stringify(connections)!==JSON.stringify(ui.cloudAgents)){
+   ui.cloudAgents=connections; if(!ui.dialog)render();
   }
  }catch(error){
   if(ui.section==="agent-consent"&&cloudWorkspace.getAccountId()===owner){ui.agentConsent={error:error.message};render();}
@@ -158,6 +163,13 @@ async function loadRecords(h,{filter=h.ui.agentLogs?.filter||"", append=false}={
  if(ui.section==="agent-logs")render();
 }
 
+function returnToAgent(ui) {
+ const approved=ui.agentConsentApproved;
+ if(ui.section!=="agent-consent"||!approved||cloudWorkspace.getAccountId()!==approved.owner)return;
+ clearTimeout(approved.timer);
+ location.assign(approved.redirectUrl);
+}
+
 export async function agentPreviewAction(action,h,event) {
  const {ui,state,api,render,notify,confirmation,openTask}=h;
  const control=event.target.closest("[data-action]")||event.target;
@@ -167,12 +179,22 @@ export async function agentPreviewAction(action,h,event) {
  case "agent-client-choice":ui.agentClient=event.target.value;render();return;
  case "agent-refresh":await refreshAgentConnections(h);render();return;
  case "agent-copy":await navigator.clipboard.writeText(value);notify("已复制连接地址");return;
+ case "agent-consent-return":returnToAgent(ui);return;
  case "form:agent-consent":
  case "agent-deny":{
-  if(!cloudWorkspace)return;
-  const result=await cloudWorkspace.agentRequest("consent-decision",{authorizationId,approve:action==="form:agent-consent",
-   permissions:form?.getAll("permission")||[]});
-  location.assign(result.redirectUrl);return;
+  if(!cloudWorkspace||ui.agentConsentPending||ui.agentConsentApproved)return;
+  const approve=action==="form:agent-consent";
+  const owner=cloudWorkspace.getAccountId();
+  ui.agentConsentPending=true;
+  try {
+   const result=await cloudWorkspace.agentRequest("consent-decision",{authorizationId,approve,
+    permissions:form?.getAll("permission")||[]});
+   if(ui.section!=="agent-consent"||cloudWorkspace.getAccountId()!==owner)return;
+   if(!approve){location.assign(result.redirectUrl);return;}
+   ui.agentConsentApproved={owner,redirectUrl:result.redirectUrl,timer:setTimeout(()=>returnToAgent(ui),1600)};
+   render();
+  } finally {ui.agentConsentPending=false;}
+  return;
  }
  case "form:agent-connect":connectPreviewAgent(api,clientName,form.getAll("permission"));render();return;
  case "agent-cancel":location.assign(location.pathname);return;

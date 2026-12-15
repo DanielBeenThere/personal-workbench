@@ -50,7 +50,8 @@ export function splashSettings(settings) {
  };
 }
 
-export function needsSplash(settings, owner) {
+export function needsSplash(settings, owner, section) {
+ if (section === 'agent-consent' || section === 'agent-client') return false;
  if (!owner || settings.splash?.enabled !== true || entered.has(owner)) return false;
  try { return sessionStorage.getItem(sessionKey(owner)) !== '1'; }
  catch { return true; }

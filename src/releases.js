@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.10.1","date":"2026-12-15","bump":"patch","changes":["MCP 授权跳过开屏。确认授权后显示中英双语提示，再返回 Agent。"]},
   {"version":"v1.10.0","date":"2026-12-15","bump":"minor","changes":["小助手和已授权的外部 Agent 可以读取和管理每日计划、重复排期与奖励，也可以通过相同规则读取和发布今日重点。"]},
   {"version":"v1.9.0","date":"2026-12-14","bump":"minor","changes":["每日计划可点日期打开日历，跳转后连续显示中间日期。","截止日期卡片显示任务路径和状态。部分子任务完成时，一级任务自动从未开始变为进行中。","离开有未保存修改的任务前可保存、放弃或继续编辑。三个操作同排，文字按钮间距均匀。"]},
   {"version":"v1.8.2","date":"2026-12-13","bump":"patch","changes":["编辑战略主题时，新增加号后「编辑分组」和「编辑主题」保持原有尺寸和位置。"]},
