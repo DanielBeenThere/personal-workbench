@@ -1,4 +1,4 @@
-import { rewardIcon } from "./reward-icons.js?v=v1.11.0";
+import { rewardIcon } from "./reward-icons.js?v=v1.12.0";
 
 // Artwork layers from 今日重点 v0.7 and 奖励中心 v0.5. Geometry and palettes live in styles.css.
 export function earnedArtwork(icon) {

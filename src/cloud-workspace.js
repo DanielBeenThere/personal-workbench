@@ -1,4 +1,4 @@
-import { createCloudData } from "./cloud-data.js?v=v1.11.0";
+import { createCloudData } from "./cloud-data.js?v=v1.12.0";
 
 export const cloudMode = Boolean(globalThis.document?.querySelector('meta[name="workbench-cloud"]')) ||
   new URLSearchParams(globalThis.location?.search).get("cloud") === "1";
@@ -232,7 +232,7 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
       return data.outlookRequest(action, accessToken, body);
     },
     async modelRequest(path, init) {
-      const action = /^\/api\/deepseek\/(models|chat|search)$/.exec(path)?.[1];
+      const action = /^\/api\/deepseek\/(models|chat|search|transcribe)$/.exec(path)?.[1];
       const user = identity;
       if (!user || !action) throw new Error("工作台会话或模型请求无效。");
       const accessToken = await token();
@@ -324,6 +324,34 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
       },
     },
     auth: {
+      async changePassword({ currentPassword, newPassword }) {
+        const user = identity;
+        if (!user) throw new Error("请先登录工作台。");
+        try {
+          // Older projects may ignore current_password unless the Auth setting is enabled.
+          const verification = await data.signIn(user.email, currentPassword);
+          await data.signOut(verification.access_token).catch(() => {});
+          const accessToken = await token();
+          if (identity !== user || verification.user.id !== user.id) {
+            throw new Error("登录账号已变化，请重试。");
+          }
+          await data.changePassword(accessToken, currentPassword, newPassword);
+        } catch (error) {
+          const messages = {
+            invalid_credentials: "旧密码不正确。",
+            current_password_invalid: "旧密码不正确。",
+            current_password_mismatch: "旧密码不正确。",
+            current_password_required: "请输入旧密码。",
+            same_password: "新密码不能与旧密码相同。",
+            weak_password: "新密码未达到安全要求，请换一个更长、更难猜的密码。",
+            reauthentication_needed: "请重新登录后再修改密码。",
+          };
+          if (messages[error.code]) throw new Error(messages[error.code]);
+          if (error.status === 401) throw new Error("登录会话已失效，请重新登录后再修改密码。");
+          if (error.status === 429) throw new Error("操作太频繁，请稍后再试。");
+          throw error;
+        }
+      },
       async login({ email, password, keepSignedIn = false }) {
         try {
           await activate(await data.signIn(email.trim(), password));

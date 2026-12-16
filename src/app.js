@@ -1,13 +1,13 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.11.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.11.0';
-import {configureOutlook} from './outlook-view.js?v=v1.11.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.11.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.11.0';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.11.0';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.11.0';
-import {configurePlanner} from './planner-view.js?v=v1.11.0';
-import {plannedTaskPath} from './planner.js?v=v1.11.0';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.11.0';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.12.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.12.0';
+import {configureOutlook} from './outlook-view.js?v=v1.12.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.12.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.12.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.12.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.12.0';
+import {configurePlanner} from './planner-view.js?v=v1.12.0';
+import {plannedTaskPath} from './planner.js?v=v1.12.0';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.12.0';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -602,6 +602,7 @@ function render(origin) {
   }
   const nextView=viewKey();
   const viewChanged=nextView!==renderedView;
+  const focusTabChanged=viewChanged&&['today','deadlines'].includes(nextView)&&['today','deadlines'].includes(renderedView);
   const themeChanged=nextView==='themes'&&ui.themeId!==renderedThemeId;
   renderedView=nextView;
   renderedThemeId=ui.themeId;
@@ -630,6 +631,10 @@ function render(origin) {
       if(chatInput.value===activeInput.value)chatInput.setSelectionRange(activeInput.selectionStart,activeInput.selectionEnd);
     }else if(ui.chat&&!previousScroll)app.querySelector('.chat')?.focus({preventScroll:true});
     else if(!ui.chat&&previousScroll)app.querySelector('.assistant-launcher')?.focus({preventScroll:true});
+    else if(trigger?.dataset.action==='plan-tab'){
+      const focusedTab=[...app.querySelectorAll('.focus-tabs .button')].find(tab=>tab.dataset.value===trigger.dataset.value);
+      focusedTab?.focus({preventScroll:true});
+    }
     else if(activeSearch){
       const input=app.querySelector('.workspace-search-input');
       input?.focus({preventScroll:true});
@@ -638,7 +643,7 @@ function render(origin) {
   }
   if(motionEnabled()){
     const workspace=app.querySelector('.workspace');
-    if(viewChanged)animateEntry(workspace.querySelector('.page'),{opacity:.55},150);
+    if(viewChanged&&!focusTabChanged)animateEntry(workspace.querySelector('.page'),{opacity:.55},150);
     else if(themeChanged)animateEntry(workspace.querySelector('.task-tree'),{opacity:.55},150);
     animateOverlay(workspace,previousWorkspace,'.sidebar-open','.menu-shade','translateX(-100%)');
     animateOverlay(workspace,previousWorkspace,'.chat','.chat-scrim','translateY(12px)');
@@ -739,7 +744,7 @@ function goBack() {
  }else if(ui.section==='settings'){returnFromSettings();return;}
  else if(ui.section){
   ui.section=ui.section==='assistant-avatars'?'personalization':['agent-connect','agent-permissions','agent-logs'].includes(ui.section)?'agents':
-   ['nickname','password','avatar','model','personalization','release-history','agents'].includes(ui.section)?'settings':'';
+   ['nickname','password','avatar','model','personalization','release-history','agents','external'].includes(ui.section)?'settings':'';
  }else if(ui.page==='search'){
   if(ui.idea)ui.idea=null;
   else {

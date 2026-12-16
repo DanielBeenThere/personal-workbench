@@ -1,8 +1,16 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.11.0";
+import { addCalendarDays } from "./date-utils.js?v=v1.12.0";
 
 export const planKinds = { large: "大任务", medium: "中任务", small: "小任务", none: "无奖励任务" };
 const kindOrder = Object.keys(planKinds);
-export const repeatOptions = { never: "不重复", daily: "每天", weekly: "每周", monthly: "每月", yearly: "每年" };
+export const repeatOptions = { never: "不重复", daily: "每天", weekly: "每周", monthly: "每月", yearly: "每年", custom: "自定义" };
+export const repeatUnits = { day: "天", week: "周", month: "月", year: "年" };
+const presetUnits = { daily: "day", weekly: "week", monthly: "month", yearly: "year" };
+const dayMs = 86400000;
+const validInterval = value => Number.isSafeInteger(value) && value > 0;
+
+export function repeatDescription(repeat) {
+  return repeat.frequency === "custom" ? `每 ${repeat.interval} ${repeatUnits[repeat.unit]}重复` : repeatOptions[repeat.frequency] + "重复";
+}
 const standardSlots = ["large", "small", "small", "small", "small"];
 const none = { mode: "none" };
 const game = { id: "game-time", name: "游戏时间", unit: "分钟", icon: "game" };
@@ -64,30 +72,55 @@ export function resolvedReward(plan, kind, reward = { mode: "default" }) {
   return selected || none;
 }
 
-function repeatDates(date, anchor, repeat) {
-  if (repeat.until && date > repeat.until) return false;
-  if (date === anchor) return true;
-  switch (repeat.frequency) {
-    case "daily": return true;
-    case "weekly": return ((Date.parse(date) - Date.parse(anchor)) / 86400000) % 7 === 0;
-    case "monthly":
-    case "yearly": {
-      const [year, month, day] = date.split("-").map(Number);
-      const [, anchorMonth, anchorDay] = anchor.split("-").map(Number);
-      const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-      return day === Math.min(last, anchorDay) && (repeat.frequency === "monthly" || month === anchorMonth);
-    }
-    default: return false;
+const monthIndex = date => Number(date.slice(0,4)) * 12 + Number(date.slice(5,7)) - 1;
+function dateInMonth(index, preferredDay) {
+  const year = String(Math.floor(index / 12)).padStart(4,"0");
+  const month = String(index % 12 + 1).padStart(2,"0");
+  const end = new Date(`${year}-${month}-01T00:00:00Z`);
+  end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  return `${year}-${month}-${String(Math.min(preferredDay,end.getUTCDate())).padStart(2,"0")}`;
+}
+
+function scheduledOnOrAfter(anchor, repeat, from, through) {
+  if (from > through) return null;
+  if (repeat.frequency === "never") return anchor >= from && anchor <= through ? anchor : null;
+  const unit = repeat.frequency === "custom" ? repeat.unit : presetUnits[repeat.frequency];
+  const interval = repeat.frequency === "custom" ? repeat.interval : 1;
+  if (!Object.hasOwn(repeatUnits,unit) || !validInterval(interval)) return null;
+  if (unit === "day" || unit === "week") {
+    const offset = (Date.parse(from) - Date.parse(anchor)) / dayMs;
+    const step = interval * (unit === "week" ? 7 : 1);
+    const wait = Math.ceil(offset / step) * step - offset;
+    return wait <= (Date.parse(through) - Date.parse(from)) / dayMs ? addCalendarDays(from,wait) : null;
   }
+  const step = interval * (unit === "year" ? 12 : 1);
+  const origin = monthIndex(anchor);
+  let index = origin + Math.ceil((monthIndex(from) - origin) / step) * step;
+  const lastIndex = monthIndex(through);
+  if (index > lastIndex) return null;
+  const preferredDay = Number(anchor.slice(8));
+  let candidate = dateInMonth(index,preferredDay);
+  if (candidate < from) {
+    index += step;
+    if (index > lastIndex) return null;
+    candidate = dateInMonth(index,preferredDay);
+  }
+  return candidate <= through ? candidate : null;
+}
+
+function repeatDates(date, anchor, repeat) {
+  return (!repeat.until || date <= repeat.until) && scheduledOnOrAfter(anchor,repeat,date,date) === date;
 }
 
 function nextRepeatDate(series, date, through = "9999-12-31") {
   if (series.repeat.frequency === "never") return null;
   const until = series.repeat.until && series.repeat.until < through ? series.repeat.until : through;
   const skipped = new Set(series.skips);
-  for (let day = date < series.date ? addCalendarDays(series.date, -1) : date; day < until;) {
-    day = addCalendarDays(day, 1);
-    if (!skipped.has(day) && repeatDates(day, series.repeatAnchor || series.date, series.repeat)) return day;
+  let from = date < series.date ? series.date : date < until ? addCalendarDays(date,1) : null;
+  while (from && from <= until) {
+    const day = scheduledOnOrAfter(series.repeatAnchor || series.date,series.repeat,from,until);
+    if (!day || !skipped.has(day)) return day;
+    from = day < until ? addCalendarDays(day,1) : null;
   }
   return null;
 }
@@ -198,8 +231,13 @@ function ensureAvailable(state, taskId, date, except) {
 
 export function planEditChanged(card, edit) {
   return ["date","taskId","kind"].some(key => card[key] !== edit[key]) ||
-    ["frequency","until"].some(key => (card.repeat[key] || "") !== (edit.repeat[key] || "")) ||
+    !sameRecurrence(card.repeat,edit.repeat) || (card.repeat.until || "") !== (edit.repeat.until || "") ||
     ["mode","typeId","amount","name"].some(key => String(card.reward[key] ?? "") !== String(edit.reward[key] ?? ""));
+}
+
+export function sameRecurrence(left, right) {
+  return left.frequency === right.frequency && (left.frequency !== "custom" ||
+    left.unit === right.unit && Number(left.interval) === Number(right.interval));
 }
 
 function splitRepeat(plan, previous, originalDate) {
@@ -237,17 +275,25 @@ export function savePlan(state, input) {
   if (!Object.hasOwn(planKinds, input.kind)) throw new Error("请选择任务类型。");
   const frequency = input.repeat?.frequency || "never";
   if (!Object.hasOwn(repeatOptions, frequency)) throw new Error("请选择重复频率。");
+  const recurrence = { frequency };
+  if (frequency === "custom") {
+    const { interval, unit } = input.repeat;
+    if (!/^\d+$/.test(String(interval)) || !validInterval(Number(interval)) || !Object.hasOwn(repeatUnits,unit)) {
+      throw new Error("自定义重复需要填写正整数，并选择天、周、月或年。");
+    }
+    Object.assign(recurrence,{ interval:Number(interval), unit });
+  }
   const until = frequency !== "never" && input.repeat?.until ? checkedDate(input.repeat.until) : "";
-  const unchangedRepeat = previous && frequency === previous.repeat.frequency && until === previous.repeat.until;
+  const unchangedRepeat = previous && sameRecurrence(previous.repeat,recurrence) && until === previous.repeat.until;
   const moving = previous && originalDate !== date;
   const movingOnce = moving && unchangedRepeat && frequency !== "never";
   if (until && until < date && input.scope !== "single" && !movingOnce) throw new Error("重复结束日期不能早于安排日期。");
-  const repeat = movingOnce ? { frequency: "never", until: "" } : { frequency, until };
+  const repeat = movingOnce ? { frequency: "never", until: "" } : { ...recurrence, until };
   const config = {
     taskId: input.taskId, kind: input.kind,
     reward: input.kind === "none" ? { ...none } : normalizeReward(plan, input.reward),
   };
-  if (previous && !planEditChanged(prior,{...config,date,repeat:{frequency,until}})) return previous.id;
+  if (previous && !planEditChanged(prior,{...config,date,repeat:{...recurrence,until}})) return previous.id;
   if (moving && plan.settled[entryKey(previous.id, date)]) throw new Error("所选日期的这项计划已完成。");
   if (previous && previous.repeat.frequency !== "never" && frequency !== "never" && input.scope) {
     ensureAvailable(state,config.taskId,date, input.scope === "series" || !moving ? previous.id : undefined);
@@ -263,8 +309,8 @@ export function savePlan(state, input) {
     const newUntil = until && until === previous.repeat.until ? checkedDate(addCalendarDays(until,offset)) : until;
     if (newUntil && newUntil < date) throw new Error("重复结束日期不能早于安排日期。");
     const shiftedAnchor = addCalendarDays(previous.repeatAnchor || previous.date,offset);
-    const repeat = {frequency,until:newUntil};
-    const repeatAnchor = frequency === previous.repeat.frequency && repeatDates(date,shiftedAnchor,repeat) ? shiftedAnchor : date;
+    const repeat = {...recurrence,until:newUntil};
+    const repeatAnchor = sameRecurrence(previous.repeat,repeat) && repeatDates(date,shiftedAnchor,repeat) ? shiftedAnchor : date;
     const edits = Object.fromEntries(Object.entries(config).filter(([key,value]) =>
       key === "reward" ? ["mode","typeId","amount","name"].some(field => prior.reward[field] !== value[field]) : prior[key] !== value));
     const overrides = Object.fromEntries(Object.entries(previous.overrides).map(([day,value]) =>
@@ -464,6 +510,7 @@ export function validatePlanningBackup(plan) {
     !plan.series.every(series => config(series) && typeof series.id === "string" && validDate(series.date) &&
       (!series.repeatAnchor || validDate(series.repeatAnchor)) &&
       record(series.repeat) && Object.hasOwn(repeatOptions, series.repeat.frequency) &&
+      (series.repeat.frequency !== "custom" || validInterval(series.repeat.interval) && Object.hasOwn(repeatUnits,series.repeat.unit)) &&
       (!series.repeat.until || validDate(series.repeat.until)) && Array.isArray(series.skips) &&
       series.skips.every(validDate) && record(series.overrides) && Object.values(series.overrides).every(config)) ||
     !Object.values(plan.settled).every(row => config(row) && safeReward(row.earned) && typeof row.seriesId === "string" && validDate(row.date)) ||

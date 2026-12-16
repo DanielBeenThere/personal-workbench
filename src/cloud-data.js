@@ -1,4 +1,4 @@
-import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.11.0";
+import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.12.0";
 
 const workspacePath = "/rest/v1/workbench_workspaces";
 
@@ -44,6 +44,11 @@ export function createCloudData(fetcher = globalThis.fetch) {
     },
     signIn(email, password) {
       return authToken("password", { email, password });
+    },
+    changePassword(token, currentPassword, newPassword) {
+      return request("/auth/v1/user", {
+        method: "PUT", token, body: { current_password: currentPassword, password: newPassword },
+      });
     },
     refresh(refreshToken) {
       return authToken("refresh_token", { refresh_token: refreshToken });

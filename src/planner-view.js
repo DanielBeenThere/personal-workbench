@@ -1,11 +1,11 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.11.0";
-import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.11.0";
+import { addCalendarDays } from "./date-utils.js?v=v1.12.0";
+import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.12.0";
 import {
-  dayPlan, needsPlanOutcome, overduePlanDays, planEditChanged, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatOptions, selectableTasks,
-  resolvedReward, rewardBalances, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.11.0";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.11.0";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.11.0";
+  dayPlan, needsPlanOutcome, overduePlanDays, planEditChanged, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatDescription, repeatOptions, repeatUnits, selectableTasks,
+  resolvedReward, rewardBalances, sameRecurrence, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
+} from "./planner.js?v=v1.12.0";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.12.0";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.12.0";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
@@ -33,7 +33,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
   let planObserver, dialogObserver;
   const tab = (page, label) => button(label, "plan-tab", ui.page === page ? "selected" : "",
     `data-value="${page}" aria-pressed="${ui.page === page}"`);
-  const tabs = () => `<nav class="plan-tabs" aria-label="今日重点视图">${tab("today", "每日计划")}${tab("deadlines", "截止日期")}</nav>`;
+  const tabs = () => `<nav class="plan-tabs focus-tabs" aria-label="今日重点视图">${tab("today", "每日计划")}${tab("deadlines", "截止日期")}</nav>`;
   const sourceName = (data, taskId) => data.tasks.find(task => task.id === taskId)?.title;
   const cardAttrs = card => `data-id="${esc(card.seriesId)}" data-parent="${esc(card.date)}"`;
   const rewardMark = reward => rewardIcon(reward.icon || "gift", 17);
@@ -55,7 +55,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       ${path.length ? `<p class="plan-task-path">${path.map(esc).join(' <span aria-hidden="true">›</span> ')}</p>` : ""}</div>
       ${done ? `<span class="plan-complete-label">${rewardIcon("check",15)}已完成</span>` :
         `<span class="plan-kind-tag">${planKinds[card.kind]}</span>`}</header>
-      ${!done && card.repeat?.frequency !== "never" ? `<small class="plan-repeat-label">${repeatOptions[card.repeat.frequency]}重复</small>` : ""}
+      ${!done && card.repeat?.frequency !== "never" ? `<small class="plan-repeat-label">${esc(repeatDescription(card.repeat))}</small>` : ""}
       ${done && card.outcome==="schedule" ? '<small class="plan-repeat-label">原任务进行中 · 已安排收尾</small>' :
         done && card.outcome==="continue" ? '<small class="plan-repeat-label">原任务进行中</small>' : ""}
       ${done && reward.mode==="none" ? '' : subtitle(reward, done)}
@@ -223,7 +223,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     const single = d.scope === "single";
     const repeats = !single && item.repeat.frequency !== "never";
     const endDate = d.endMode === "date" ? item.repeat.until : "";
-    const sameRepeat = d.card?.repeat.frequency === item.repeat.frequency && d.card.repeat.until === endDate;
+    const sameRepeat = d.card && sameRecurrence(d.card.repeat,item.repeat) && d.card.repeat.until === endDate;
     const shiftsSeries = d.scope === "series" && sameRepeat && d.card.date !== item.date;
     const taskName=sourceName(data,item.taskId);
     const path=taskName?plannedTaskPath(data,item.taskId):[];
@@ -236,6 +236,10 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
         `<span>${esc(rewardText(selected))}</span>${rewardIcon("right", 16)}`, "plan-reward-picker", "plan-field-button")}</div>
       ${single ? '<div class="field"><span>重复</span><span class="plan-static-control">不重复</span></div>'
         : select("重复", "frequency", Object.entries(repeatOptions).map(([id, label]) => option(id, label, item.repeat.frequency)).join(""), 'data-plan-setting')}
+      ${repeats && item.repeat.frequency === "custom" ? `<div class="plan-repeat-custom">
+        ${field("每", "repeatInterval", item.repeat.interval ?? 1, "number", 'required min="1" step="1" inputmode="numeric" data-plan-setting aria-label="重复间隔"')}
+        ${select("单位", "repeatUnit", Object.entries(repeatUnits).map(([id,label]) => option(id,label,item.repeat.unit ?? "day")).join(""), 'data-plan-setting')}
+      </div>` : ""}
       ${repeats ? select("结束时间", "endMode", option("forever","无结束日期",d.endMode) + option("date","重复至指定日期",d.endMode), 'data-plan-setting') : ""}
       ${repeats && d.endMode === "date" ? field("重复至", "until", item.repeat.until, "date", `required min="${esc(shiftsSeries ? d.card.date : item.date)}" data-plan-setting`) : ""}
       ${footer(primary("保存任务"))}</form>`;
@@ -404,7 +408,14 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       try { target.showPicker?.(); } catch { /* The native date control handles the click. */ }
       return;
     }
-    if (action === "plan-tab") { if (ui.page !== value) { ui.page = value; render(); } return; }
+    if (action === "plan-tab") {
+      if (ui.page !== value) {
+        ui.page = value;
+        render();
+        app.querySelector('.focus-tabs [aria-pressed="true"]')?.focus({preventScroll:true});
+      }
+      return;
+    }
     if (action === "plan-more") { ui.planDays = (ui.planDays || 7) + 7; render(); return; }
     if (action === "plan-add") { editDialog(date,null,value || "large",id === undefined ? null : Number(id)); return; }
     if (action === "plan-slot-remove") { update(draft => removeSlot(draft,date,Number(id))); render(); return; }
@@ -517,6 +528,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     const d = ui.dialog;
     if (type === "plan-edit") {
       d.edit.date = values.date;
+      if (values.frequency === "custom") Object.assign(d.edit.repeat,{interval:values.repeatInterval,unit:values.repeatUnit});
       d.edit.repeat.until = d.endMode === "date" ? values.until || "" : "";
       if (d.card && !planEditChanged(d.card,d.edit)) { stop(); return; }
       savePlanEdit(d);
@@ -573,7 +585,15 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
         d.edit.date = value;
       }
       if (name === "kind") d.edit.kind = value;
-      if (name === "frequency") d.edit.repeat.frequency = value;
+      if (name === "frequency") {
+        d.edit.repeat.frequency = value;
+        if (value === "custom") {
+          d.edit.repeat.interval ??= 1;
+          d.edit.repeat.unit ??= "day";
+        }
+      }
+      if (name === "repeatInterval") { d.edit.repeat.interval = value; return; }
+      if (name === "repeatUnit") d.edit.repeat.unit = value;
       if (name === "endMode") d.endMode = value;
       if (name === "until") {
         d.edit.repeat.until = value;

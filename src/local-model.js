@@ -1,5 +1,5 @@
-import { hasWorkspaceControl } from "./workspace-tools.js?v=v1.11.0";
-import { taskReminderGuidance } from "./task-reminders.js?v=v1.11.0";
+import { hasWorkspaceControl } from "./workspace-tools.js?v=v1.12.0";
+import { taskReminderGuidance } from "./task-reminders.js?v=v1.12.0";
 
 const styles = {
   direct: "先给结论，简洁直接。",
@@ -14,6 +14,7 @@ export function createLocalModel(fetcher = fetch, { serviceName = "本地模型�
   let active;
   let testGeneration = 0;
   const current = () => persistence ? persistence.read() : active;
+  const searchEnabled = connection => connection.model === "deepseek-flash" && connection.search !== false;
   const savedKey = { useSavedConnection: true };
   async function requestKey(connection) {
     if (persistence?.reveal) return { apiKey: await persistence.reveal(connection.credential) };
@@ -42,6 +43,9 @@ export function createLocalModel(fetcher = fetch, { serviceName = "本地模型�
       throw new Error(`${serviceName}无法连接，请检查网络后重试。`);
     }
     const data = await response.json().catch(() => ({}));
+    if (response.status === 405 && path === "transcribe") {
+      throw new Error(`${serviceName}尚未加载语音转写接口，请更新或重启模型服务。`);
+    }
     if (!response.ok) throw new Error(response.status === 404
       ? `${serviceName}尚未部署。`
       : data.error || `${serviceName}暂时无法处理请求。`);
@@ -60,18 +64,18 @@ export function createLocalModel(fetcher = fetch, { serviceName = "本地模型�
     get connection() {
       const connection = current();
       return connection
-        ? { status: "connected", model: connection.model, models: connection.models, search: connection.search,
+        ? { status: "connected", model: connection.model, models: connection.models, search: searchEnabled(connection),
           maskedKey: connection.maskedKey }
         : { status: "disconnected", model: "", models: [], search: false };
     },
-    async test({ apiKey }) {
+    async test({ apiKey, provider = "DeepSeek" }) {
       const generation = ++testGeneration;
       pending = null;
       const { models } = await request("models", { apiKey });
       if (generation !== testGeneration) throw new Error("连接设置已变化，请重新测试。");
       if (!models?.length) throw new Error("模型服务未返回可用模型。");
       const testId = crypto.randomUUID();
-      pending = { apiKey, testId, models };
+      pending = { apiKey, testId, models, provider };
       return { testId, models };
     },
     async confirm({ testId, model }) {
@@ -88,7 +92,8 @@ export function createLocalModel(fetcher = fetch, { serviceName = "本地模型�
       if (pending !== attempt) throw new Error("连接设置已变化，请重新测试。");
       if (serverSaves && (!credential || !result.maskedKey)) throw new Error("云端模型服务还无法保存连接。");
       const maskedKey = result.maskedKey || "********" + (attempt.apiKey.length >= 12 ? attempt.apiKey.slice(-4) : "");
-      const connection = { model, models: attempt.models, maskedKey, search: current()?.search === true && model === "deepseek-flash" };
+      const connection = { provider: attempt.provider, model, models: attempt.models, maskedKey, search: current()?.searchPreference ?? true,
+        searchPreference: current()?.searchPreference };
       await save(persistence ? { ...connection, credential } : { ...connection, apiKey: attempt.apiKey });
       pending = null;
     },
@@ -103,22 +108,42 @@ export function createLocalModel(fetcher = fetch, { serviceName = "本地模型�
       const latest = current();
       if (generation !== testGeneration || !latest || latest.model !== prior.model
         || latest.credential !== prior.credential || latest.apiKey !== prior.apiKey) throw new Error("连接设置已变化，请重试。");
-      await save({ ...latest, model, search: latest.search && model === "deepseek-flash" });
+      await save({ ...latest, model });
     },
     async setSearch(enabled) {
       const connection = current();
       if (connection?.model !== "deepseek-flash") throw new Error("请先连接并选择 DeepSeek Flash。");
-      await save({ ...connection, search: enabled === true });
+      await save({ ...connection, search: enabled === true, searchPreference: enabled === true });
     },
     resetSession,
     async disconnect() {
       resetSession();
       if (persistence && current()) await save(null);
     },
+    async transcribe(audio, isCurrent) {
+      const connection = current();
+      if (!connection) throw new Error("请先在设置中连接自己的模型 API。");
+      const generation = testGeneration;
+      const credentials = await requestKey(connection);
+      const check = () => {
+        const latest = current();
+        if (!isCurrent() || generation !== testGeneration || !latest ||
+            latest.credential !== connection.credential || latest.apiKey !== connection.apiKey) {
+          throw new Error("模型连接已变化，请重新录音。");
+        }
+      };
+      check();
+      const provider = connection.provider ?? "DeepSeek"; // Legacy connections predate provider selection.
+      const result = await request("transcribe", { ...credentials, provider, audio });
+      check();
+      if (!result.text?.trim()) throw new Error("没有识别到语音，请重新录音。");
+      return result.text.trim();
+    },
     async send({ transcript, text, assistant, accountName, memory = "", thinking = false, outlook = false, outlookWrite = false, runTool, onProgress, isCurrent = () => true, searchQueries, requiredTitles = [] }) {
       const connection = current();
       if (!connection) throw new Error("请先在「设置 → 小助手与模型」连接 DeepSeek。");
-      const { model, search } = connection;
+      const { model } = connection;
+      const search = searchEnabled(connection);
       const credentials = await requestKey(connection);
       const tone = assistant?.style === "custom"
         ? assistant.customPrompt?.trim() || defaultAssistantStyle

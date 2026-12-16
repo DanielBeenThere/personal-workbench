@@ -1,17 +1,17 @@
-import {eventDate,eventTime} from './outlook.js?v=v1.11.0';
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.11.0';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.11.0';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.11.0';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.11.0';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.11.0';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.11.0';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.11.0';
-import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.11.0';
-import {assignmentLabel} from './agent-preview.js?v=v1.11.0';
-import {splashAction,splashSettingsView} from './splash.js?v=v1.11.0';
+import {eventDate,eventTime} from './outlook.js?v=v1.12.0';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.12.0';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.12.0';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.12.0';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.12.0';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.12.0';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.12.0';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.12.0';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.12.0';
+import {assignmentLabel} from './agent-preview.js?v=v1.12.0';
+import {splashAction,splashSettingsView} from './splash.js?v=v1.12.0';
 export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
 export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
-import {releaseLog,releases} from './releases.js?v=v1.11.0';
+import {releaseLog,releases} from './releases.js?v=v1.12.0';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -119,7 +119,7 @@ export function settingsView(h) {
  if(ui.section==='external')return h.outlook.settings(h,toggle);
  if(['splash','splash-wallpaper','splash-position'].includes(ui.section))return splashSettingsView(h,settings);
  if(ui.section==='settings')return `${toolbar('设置','返回当前板块')}<div class="settings-stack">
-  <section class="settings-card"><h2>账号</h2><div class="identity">${accountAvatar()}<strong>${esc(account.displayName||account.email||'Daniel')}</strong></div><div class="button-row">${button('修改昵称','setting-section','','data-value="nickname"')}${cloudWorkspace?'':button('修改密码','setting-section','','data-value="password"')}${button('上传头像','setting-section','','data-value="avatar"')}</div></section>
+  <section class="settings-card"><h2>账号</h2><div class="identity">${accountAvatar()}<strong>${esc(account.displayName||account.email||'Daniel')}</strong></div><div class="button-row">${button('修改昵称','setting-section','','data-value="nickname"')}${button('修改密码','setting-section','','data-value="password"')}${button('上传头像','setting-section','','data-value="avatar"')}</div></section>
   <section class="settings-card"><h2 id="appearance-heading">外观</h2><div class="button-row" role="group" aria-labelledby="appearance-heading">${[['cool','冷色调'],['warm','暖色调']].map(([key,label])=>button(label,'appearance',appearance===key?'selected':'',`data-value="${key}" aria-pressed="${appearance===key}"`)).join('')}${button('开屏画面','setting-section','','data-value="splash"')}</div></section>
   <section class="settings-card"><h2>小助手与模型</h2><p class="muted">DeepSeek · ${connection.status==='connected'?'已连接':'未连接'}</p><div class="button-row">${button('配置 API Key','setting-section','','data-value="model"')}${button('个性化小助手','setting-section','','data-value="personalization"')}</div></section>
   ${agentIntegrationEnabled?`<section class="settings-card"><header class="row-head settings-card-entry"><div><h2>Agent 接入</h2><p class="muted">查看和管理已连接的 Agent</p></div>${button('管理','setting-section','','data-value="agents" aria-label="管理 Agent"')}</header></section>`:''}
@@ -131,7 +131,7 @@ export function settingsView(h) {
  if(ui.section==='release-history')return `${toolbar('更新日志','设置')}<section class="settings-stack release-history" aria-label="更新日志">${logEntries.slice(0,ui.releaseLogCount).map(entry=>releaseCard(entry,esc)).join('')}
   ${ui.releaseLogCount<logEntries.length?button('加载更早版本','release-history-more','soft'):''}</section>`;
  if(ui.section==='nickname')return `${toolbar('修改昵称','设置')}<form class="editor settings-form" data-form="nickname">${field('昵称','nickname',account.displayName,'text','required')}${primary('保存昵称')}</form>`;
- if(ui.section==='password')return `${toolbar('修改密码','设置')}<form class="editor settings-form" data-form="password">${field('当前密码','oldPassword','','password','required')}${field('新密码','newPassword','','password','required minlength="6"')}${field('确认新密码','checkPassword','','password','required')}${primary('保存密码')}</form>`;
+ if(ui.section==='password')return `${toolbar('修改密码','设置')}<form class="editor settings-form" data-form="password">${field('旧密码','oldPassword','','password','required autocomplete="current-password"')}${field('新密码','newPassword','','password','required minlength="6" autocomplete="new-password"')}${field('确认新密码','checkPassword','','password','required autocomplete="new-password"')}<p class="notice" data-password-error role="alert" hidden></p>${primary('确认修改')}</form>`;
  if(ui.section==='avatar')return `${toolbar('上传头像','设置')}<form class="editor settings-form" data-form="avatar"><span>当前头像</span><div class="avatar-preview">${ui.avatarDraft?`<img class="avatar" src="${esc(ui.avatarDraft)}" alt="头像预览">`:accountAvatar()}</div><input name="image" type="file" accept="image/*" data-onchange="avatar-file" required>${primary('确认上传')}</form>`;
  if(ui.section==='model'){
   const model=connection;
@@ -230,6 +230,7 @@ const chatPageSize=10;
 const newChat=(trial=false)=>({id:crypto.randomUUID(),trial,messages:[],transcript:[],draft:'',limit:chatPageSize});
 let retainedChat=newChat();
 let assistantOwner=null;
+let cancelActiveVoice;
 let sessionChatHistory=[];
 const chatHistoryKey=()=>`personal-workbench:chat-history:${cloudWorkspace?'cloud':'local'}:${assistantOwner}`;
 function chatHistory() {
@@ -373,6 +374,7 @@ export function closeAssistantChat(ui) {
 export function syncAssistantSession(ui, state) {
  const owner=state.session?(cloudWorkspace?cloudWorkspace.getAccountId():state.account.email):null;
  if(owner===assistantOwner)return false;
+ cancelActiveVoice?.();
  assistantOwner=owner;
  sessionChatHistory=[];
  cancelPendingChange(ui.chat);
@@ -441,9 +443,24 @@ export async function settingsAction(action,h,event) {
   }
   case 'form:nickname':api.store.update(data=>{data.account.displayName=values.nickname.trim();});ui.section='settings';notify('昵称已保存');return;
   case 'form:password': {
-    if(values.newPassword!==values.checkPassword)throw new Error('两次输入的新密码不一致。');
-    await auth.changePassword({currentPassword:values.oldPassword,newPassword:values.newPassword});
-    ui.section='settings';notify('密码已修改');return;
+    const form=event.target;
+    const submit=form.querySelector('[type="submit"]');
+    const errorText=form.querySelector('[data-password-error]');
+    if(submit.disabled)return;
+    errorText.hidden=true;
+    submit.disabled=true;
+    try{
+     if(values.newPassword!==values.checkPassword)throw new Error('两次输入的新密码不一致。');
+     if(values.oldPassword===values.newPassword)throw new Error('新密码不能与旧密码相同。');
+     await auth.changePassword({currentPassword:values.oldPassword,newPassword:values.newPassword});
+     form.reset();
+     if(form.isConnected&&ui.section==='password')ui.section='settings';
+     notify('密码已修改');
+    }catch(error){
+     errorText.textContent=error.message;
+     errorText.hidden=false;
+    }finally{submit.disabled=false;}
+    return;
   }
   case 'avatar-file':{
     const file=event.target.files[0];if(!file)return;
@@ -495,7 +512,7 @@ export async function settingsAction(action,h,event) {
    const value=document.querySelector('[name="model"]').value;
    const confirmButton=event.target.closest('button');
    confirmButton.disabled=true;
-   try{await model.confirm({testId:ui.modelValidated,model:value,search:state().settings.model.search});}
+   try{await model.confirm({testId:ui.modelValidated,model:value});}
    finally{confirmButton.disabled=false;}
    ui.modelKey='';ui.modelValidated=false;ui.modelChoices=[];notify('DeepSeek 已连接');return;
   }
@@ -667,78 +684,140 @@ async function sendChat(h,text) {
  }
 }
 
+// Normalize browser-specific WebM/MP4 recordings to mono 16 kHz PCM WAV.
+export async function encodeRecording(blob) {
+ const rate=16000;
+ let decoded;
+ try{
+  const decoder=new OfflineAudioContext(1,1,rate);
+  decoded=await decoder.decodeAudioData(await blob.arrayBuffer());
+ }catch{throw new Error('录音无法解码，请重新按住说话。');}
+ if(decoded.duration>120)throw new Error('录音超过两分钟，请分段输入。');
+ const samples=decoded.getChannelData(0);
+ const bytes=new Uint8Array(44+samples.length*2);
+ const view=new DataView(bytes.buffer);
+ const label=(offset,value)=>bytes.set(new TextEncoder().encode(value),offset);
+ label(0,'RIFF');
+ view.setUint32(4,bytes.length-8,true);
+ label(8,'WAVEfmt ');
+ view.setUint32(16,16,true);
+ view.setUint16(20,1,true);
+ view.setUint16(22,1,true);
+ view.setUint32(24,rate,true);
+ view.setUint32(28,rate*2,true);
+ view.setUint16(32,2,true);
+ view.setUint16(34,16,true);
+ label(36,'data');
+ view.setUint32(40,bytes.length-44,true);
+ for(let i=0;i<samples.length;i++){
+  view.setInt16(44+i*2,Math.max(-32768,Math.min(32767,samples[i]*32768)),true);
+ }
+ let binary='';
+ for(let i=0;i<bytes.length;i+=32768)binary+=String.fromCharCode(...bytes.subarray(i,i+32768));
+ return btoa(binary);
+}
+
 export function bindVoice(h) {
  const {ui,render,notify}=h;
  let press;
  let blockClick=false;
  const voiceTarget='.assistant-launcher,.chat-input,.voice-button,[data-action="idea-new"]';
  const keyboardFallback='可以点进输入框，用手机键盘的语音键输入。';
- const voiceErrors={
-  'not-allowed':'浏览器未授权语音输入，请检查此网站的麦克风权限。',
-  'audio-capture':'浏览器无法打开麦克风，请检查设备权限或是否被其他应用占用。',
-  'network':'浏览器的语音转写服务连接失败。',
-  'service-not-allowed':'此浏览器的语音转写服务不可用。',
-  'language-not-supported':'此浏览器的转写服务不支持中文。',
-  'no-speech':'没有听到声音，请按住说话后再松手。',
- };
- document.addEventListener('click',event=>{if(blockClick&&event.target.closest(voiceTarget)){event.stopPropagation();event.preventDefault();blockClick=false;}},true);
+ document.addEventListener('click',event=>{
+  if(blockClick&&event.target.closest(voiceTarget)){event.stopPropagation();event.preventDefault();blockClick=false;}
+ },true);
  document.addEventListener('contextmenu',event=>{
   if(press&&event.target.closest(voiceTarget)===press.node)event.preventDefault();
  });
+ const releaseDevices=gesture=>{
+  clearTimeout(gesture.limit);
+  if(gesture.recorder?.state==='recording')gesture.recorder.stop();
+  gesture.stream?.getTracks().forEach(track=>track.stop());
+ };
  const cancelRecording=gesture=>{
   gesture.canceled=true;
+  clearTimeout(gesture.timer);
+  releaseDevices(gesture);
   gesture.overlay?.remove();
-  try{gesture.recognizer?.abort();}catch{}
+  if(cancelActiveVoice===gesture.cancel)cancelActiveVoice=null;
  };
- const submitRecording=gesture=>{
-  if(gesture.owner!==assistantOwner)return;
-  if(!gesture.released||gesture.canceled||gesture.submitted||!gesture.transcript)return;
-  gesture.submitted=true;
-  if(gesture.node.matches('.assistant-launcher,.chat-input')){
-   if(!ui.chat)ui.chat=retainedChat;
-   sendChat(h,gesture.transcript);
-  }else{
-   if(ui.idea)saveIdeaDraft(ui);else ui.idea={title:'',body:''};
-   ui.idea.body+=(ui.idea.body?'\n':'')+gesture.transcript;
-   render();
+ const current=gesture=>!gesture.canceled&&gesture.owner===assistantOwner;
+ const fail=(gesture,message)=>{
+  if(!current(gesture))return;
+  cancelRecording(gesture);
+  notify(message);
+ };
+ const finish=async gesture=>{
+  if(!current(gesture)||!gesture.released)return;
+  gesture.overlay.classList.add('voice-overlay-controls');
+  gesture.overlay.innerHTML='<div><strong role="status">正在转写…</strong><div class="voice-actions"><button type="button" class="button">取消</button></div></div>';
+  gesture.overlay.querySelector('button').onclick=()=>cancelRecording(gesture);
+  try{
+   const audio=await encodeRecording(new Blob(gesture.parts));
+   if(!current(gesture))return;
+   const text=await model.transcribe(audio,()=>current(gesture));
+   if(!current(gesture))return;
+   cancelRecording(gesture);
+   if(gesture.node.matches('.assistant-launcher,.chat-input')){
+    if(!ui.chat)ui.chat=retainedChat;
+    await sendChat(h,text);
+   }else{
+    if(ui.idea)saveIdeaDraft(ui);else ui.idea={title:'',body:''};
+    ui.idea.body+=(ui.idea.body?'\n':'')+text;
+    render();
+   }
+  }catch(error){fail(gesture,error.message);}
+ };
+ const startRecording=async gesture=>{
+  if(model.connection.status!=='connected')return fail(gesture,'请先在设置中连接自己的模型 API，再使用语音转写。');
+  if(!navigator.mediaDevices?.getUserMedia||!globalThis.MediaRecorder||!globalThis.OfflineAudioContext){
+   return fail(gesture,'当前浏览器无法录音，请通过 HTTPS 打开工作台。'+keyboardFallback);
+  }
+  gesture.cancel=()=>cancelRecording(gesture);
+  cancelActiveVoice=gesture.cancel;
+  const overlay=document.createElement('div');
+  gesture.overlay=overlay;
+  overlay.className='voice-overlay';
+  overlay.innerHTML='<div><strong role="status">正在打开麦克风…</strong><p>松手后使用你的模型 API 转写</p></div>';
+  document.body.appendChild(overlay);
+  try{
+   gesture.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   if(!current(gesture)||gesture.released){releaseDevices(gesture);return;}
+   const recorder=new MediaRecorder(gesture.stream);
+   gesture.parts=[];
+   gesture.recorder=recorder;
+   recorder.ondataavailable=event=>{if(event.data.size)gesture.parts.push(event.data);};
+   recorder.onerror=()=>fail(gesture,'录音中断，请重新按住说话。');
+   recorder.onstop=()=>{
+    if(!gesture.released)fail(gesture,'录音中断，请重新按住说话。');
+    else void finish(gesture);
+   };
+   recorder.start();
+   overlay.querySelector('strong').textContent='正在听 · 松手转写';
+   gesture.limit=setTimeout(()=>fail(gesture,'录音超过两分钟，请分段输入。'),120000);
+  }catch(error){
+   if(!current(gesture))return;
+   if(error.name==='NotAllowedError'||error.name==='SecurityError'){
+    cancelRecording(gesture);
+    overlay.classList.add('voice-overlay-controls');
+    overlay.innerHTML='<div><strong>请允许使用麦克风</strong><p>请在网站权限和设备设置中允许浏览器或 Web App 使用麦克风，然后重新长按。</p><div class="voice-actions"><button type="button" class="button primary">知道了</button></div></div>';
+    overlay.querySelector('button').onclick=()=>overlay.remove();
+    document.body.appendChild(overlay);
+   }else fail(gesture,'无法打开麦克风，请检查设备是否被占用。'+keyboardFallback);
   }
  };
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancelActiveVoice?.();});
  document.addEventListener('pointerdown',event=>{
   const node=event.target.closest(voiceTarget);
-  if(!node||event.button!==0||press)return;
-  if(node.matches('.assistant-launcher,.voice-button,[data-action="idea-new"]'))node.setPointerCapture(event.pointerId);
+  if(!node||event.button!==0||press||cancelActiveVoice)return;
+  node.setPointerCapture(event.pointerId);
   const gesture={id:event.pointerId,x:event.clientX,y:event.clientY,node,owner:assistantOwner};
   press=gesture;
   gesture.timer=setTimeout(()=>{
    if(press!==gesture||gesture.dragged)return;
+   if(gesture.owner!==assistantOwner)return;
    blockClick=true;
-   const Speech=globalThis.SpeechRecognition||globalThis.webkitSpeechRecognition;
-   if(!Speech){notify('当前浏览器未提供语音转写。'+keyboardFallback);return;}
-   const recognizer=new Speech();gesture.recognizer=recognizer;recognizer.lang='zh-CN';
-   recognizer.onstart=()=>{
-    if(gesture.released&&!gesture.canceled){try{recognizer.stop();}catch{}}
-   };
-   recognizer.onresult=result=>{
-    gesture.transcript=[...result.results].map(item=>item[0].transcript).join('');
-    submitRecording(gesture);
-   };
-   recognizer.onerror=event=>{
-    gesture.overlay?.remove();
-    if(gesture.canceled||gesture.owner!==assistantOwner)return;
-    gesture.canceled=true;
-    notify((voiceErrors[event.error]||'浏览器未能完成语音转写。')+keyboardFallback);
-   };
-   recognizer.onend=()=>{gesture.overlay?.remove();};
-   try{
-    const recording=document.createElement('div');recording.className='voice-overlay';recording.setAttribute('role','status');
-    recording.innerHTML='<div><strong>正在听</strong><span class="wave" aria-hidden="true">▂▅▇▃▆</span><p>继续说话，松手转写</p></div>';
-    gesture.overlay=recording;
-    document.body.appendChild(recording);
-    recognizer.start();
-   }catch{
-    cancelRecording(gesture);
-    notify('无法启动语音转写。');
-   }
+   void startRecording(gesture);
   },450);
  });
  document.addEventListener('pointermove',event=>{
@@ -762,12 +841,11 @@ export function bindVoice(h) {
    dock.style.right=x<innerWidth/2?'auto':'12px';
    ui.launcher={left:dock.style.left,right:dock.style.right,top:dock.style.top};
   }
-  if(event.type==='pointercancel')cancelRecording(gesture);
+  if(event.type==='pointercancel'&&!gesture.canceled)cancelRecording(gesture);
   else if(!gesture.canceled){
    gesture.released=true;
-   gesture.overlay?.remove();
-   try{gesture.recognizer?.stop();}catch{}
-   submitRecording(gesture);
+   if(gesture.recorder)releaseDevices(gesture);
+   else if(gesture.overlay)fail(gesture,'麦克风尚未就绪，请授权后重新长按说话。');
   }
   setTimeout(()=>{blockClick=false;},180);
  });
