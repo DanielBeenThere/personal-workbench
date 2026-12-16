@@ -438,7 +438,7 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .chat-history-item>span{min-width:0;overflow-wrap:anywhere}
 .chat-history-item small{display:block;margin-bottom:4px}
 .chat-history-item mark{background:var(--active);color:var(--strong-accent);font-weight:650}
-.chat-scroll>.chat-older{align-self:center;flex:none;color:var(--sub);font-size:12px}
+.chat-scroll>.chat-older{align-self:center;margin-inline:auto;text-align:center;justify-content:center;flex:none;color:var(--sub);font-size:12px}
 .chat-date{align-self:center;flex:none;color:var(--sub);font-size:12px}
 .chat-scroll>[data-highlighted]>div{outline:2px solid var(--accent);outline-offset:2px}
 .chat-scroll{overflow:auto;padding:16px 17px;display:flex;flex-direction:column;align-items:flex-start;gap:14px}

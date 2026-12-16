@@ -1,17 +1,17 @@
-import {eventDate,eventTime} from './outlook.js?v=v1.13.1';
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.13.1';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.13.1';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.13.1';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.13.1';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.13.1';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.13.1';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.13.1';
-import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.1';
-import {assignmentLabel} from './agent-preview.js?v=v1.13.1';
-import {splashAction,splashSettingsView} from './splash.js?v=v1.13.1';
+import {eventDate,eventTime} from './outlook.js?v=v1.13.2';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.13.2';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.13.2';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.13.2';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.13.2';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.13.2';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.13.2';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.13.2';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.2';
+import {assignmentLabel} from './agent-preview.js?v=v1.13.2';
+import {splashAction,splashSettingsView} from './splash.js?v=v1.13.2';
 export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
 export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
-import {releaseLog,releases} from './releases.js?v=v1.13.1';
+import {releaseLog,releases} from './releases.js?v=v1.13.2';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -192,8 +192,7 @@ export function chatView(h) {
  const settings=trial?ui.assistantDraft:current.settings.assistant;
  const timeline=trial?messages:chatTimeline();
  const older=!trial&&timeline.length>limit;
- const visibleMessages=trial?messages:[...timeline.slice(-limit),...dueReminders(current).map(item=>({...item,role:'assistant'}))]
-  .sort((a,b)=>(a.at||0)-(b.at||0));
+ const visibleMessages=trial?messages:timeline.slice(-limit);
  const controls=trial?(messages.length&&!pending?button('新对话','chat-reset'):''):
   button('<span class="chat-search-icon" aria-hidden="true"></span> 搜索历史对话','chat-search','',pending?'disabled':'');
  const closeButton=button('×','chat-close','icon-button','aria-label="关闭对话"');
@@ -204,7 +203,7 @@ export function chatView(h) {
  }
  const header=`${panel}<header><div class="chat-title">${avatar(settings.avatar)}<div><strong id="chat-heading">${esc(settings.name||'小助手')}</strong>${trial?'<small>试聊 · 使用当前设置</small>':''}</div></div><div class="chat-actions">${controls}${closeButton}</div></header>`;
  return `${header}
- <div class="chat-scroll" role="log" ${older?'data-has-older':''}>${!trial&&historySession?.failed?button('历史同步失败，点击重试','chat-retry','text-button'):''}${older?button('↑ 上滑查看更早消息','chat-older','text-button chat-older'):''}${visibleMessages.map((item,index)=>`${trial?'':chatDateLabel(item,visibleMessages[index-1])}<div class="message ${item.role==='user'?'outgoing':'incoming'}" ${item.messageKey?`data-message-key="${esc(item.messageKey)}" ${item.messageKey===ui.chat.highlighted?'data-highlighted':''}`:''}>${item.role==='user'?'':avatar(settings.avatar)}<div>${esc(item.text)}${item.outlookReceipts?.map(event=>outlookReceipt(event,esc,safeURL)).join("")||""}${item.sources?.length?`<ul class="message-sources">${item.sources.map(source=>{const url=safeURL(source.url);return url?`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(source.title||source.name||'来源')}</a></li>`:'';}).join('')}</ul>`:''}</div></div>`).join('')}
+ <div class="chat-scroll" role="log" ${older?'data-has-older':''}>${!trial&&historySession?.failed?button(historySession.failed+'，点击重试','chat-retry','text-button chat-older'):''}${older?button('↑ 上滑查看更早消息','chat-older','text-button chat-older'):''}${visibleMessages.map((item,index)=>`${trial?'':chatDateLabel(item,visibleMessages[index-1])}<div class="message ${item.role==='user'?'outgoing':'incoming'}" ${item.messageKey?`data-message-key="${esc(item.messageKey)}" ${item.messageKey===ui.chat.highlighted?'data-highlighted':''}`:''}>${item.role==='user'?'':avatar(settings.avatar)}<div>${esc(item.text)}${item.outlookReceipts?.map(event=>outlookReceipt(event,esc,safeURL)).join("")||""}${item.sources?.length?`<ul class="message-sources">${item.sources.map(source=>{const url=safeURL(source.url);return url?`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(source.title||source.name||'来源')}</a></li>`:'';}).join('')}</ul>`:''}</div></div>`).join('')}
  ${pending&&!ui.chat.pendingChange?`<div class="message incoming">${avatar(settings.avatar)}<div>${esc(progress||'正在思考')} <span class="typing">● ● ●</span></div></div>`:''}
  ${ui.chat.pendingChange?`<section class="guidance" aria-label="待确认的工作台操作"><p>${esc(ui.chat.pendingChange.description)}</p><div class="button-row">${button('取消操作','assistant-cancel')}${button('确认操作','assistant-confirm','primary')}</div></section>`:''}</div>
  <form data-form="chat"><textarea class="chat-input" name="message" rows="1" enterkeyhint="send" placeholder="输入消息" aria-label="输入消息">${esc(draft||'')}</textarea>${primary('发送')}</form></section>`;
@@ -233,6 +232,19 @@ let assistantOwner=null;
 let cancelActiveVoice;
 let sessionChatHistory=[];
 const chatHistoryKey=()=>`personal-workbench:chat-history:${cloudWorkspace?'cloud':'local'}:${assistantOwner}`;
+function cacheHistory(){
+ try{
+  const key=chatHistoryKey();
+  const raw=localStorage.getItem(key);
+  // Never overwrite a legacy cache we could not read.
+  if(raw!==null){
+   const rows=JSON.parse(raw);
+   if(!Array.isArray(rows)||rows.some(row=>!row?.id||!Array.isArray(row.messages)))return false;
+  }
+  localStorage.setItem(key,JSON.stringify(sessionChatHistory));
+  return true;
+ }catch{return false;}
+}
 function chatHistory() {
  if(!assistantOwner)return [];
  try{
@@ -240,12 +252,34 @@ function chatHistory() {
   if(Array.isArray(stored)){
    const known=new Map();
    for(const chat of [...stored,...sessionChatHistory]){
+    if(!chat?.id||!Array.isArray(chat.messages))continue;
     if(!known.has(chat.id)||chat.messages.length>=known.get(chat.id).messages.length)known.set(chat.id,chat);
    }
    return [...known.values()].sort((a,b)=>b.updatedAt-a.updatedAt);
   }
  }catch{}
  return sessionChatHistory;
+}
+// A delivered reminder remains searchable even after its task is edited or deleted.
+let delivered=new Set();
+export function archiveReminders(notices){
+ if(!assistantOwner||!notices.length)return;
+ const fresh=notices.filter(n=>!delivered.has(n.id));
+ if(!fresh.length)return;
+ const history=chatHistory();
+ const known=new Set(history.map(chat=>chat.id));
+ const entries=[];
+ for(const {id,at,text} of fresh){
+  delivered.add(id);
+  const key='reminder-'+encodeURIComponent(id);
+  if(known.has(key))continue;
+  known.add(key);
+  entries.push({id:key,updatedAt:at,messages:[{role:'assistant',at,text}]});
+ }
+ if(!entries.length)return;
+ sessionChatHistory=[...entries,...history];
+ cacheHistory();
+ syncHistory(entries);
 }
 function chatTimeline() {
  const daily=(api.store.get().settings.dailyFocus||[]).map(item=>({...item,role:'assistant',messageKey:'daily:'+item.slot}));
@@ -359,47 +393,71 @@ function syncHistory(entries){
  const session=historySession;
  if(!session)return;
  const {owner,ui,render}=session;
+ let failure='历史读取失败';
  const current=()=>historySession===session;
  session.queue=session.queue.then(async()=>{
   if(!current())return;
+  clearTimeout(session.retry);
   if(entries&&!session.failed){
+   failure='对话上传失败';
    await cloudWorkspace.history(owner,entries);
    return;
   }
   const remote=await cloudWorkspace.history(owner);
   if(!current())return;
+  failure='本机历史上传失败';
   const local=chatHistory();
   const merged=new Map(local.map(chat=>[chat.id,chat]));
   const upload=new Map(merged);
   let changed=session.failed;
-  session.failed=false;
   for(const row of remote){
    const cached=merged.get(row.id);
-   if(!cached||cached.messages.length<row.messages.length){
+   if(!cached||cached.messages.length<row.messages.length||row.id.startsWith('reminder-')&&cached.messages[0]?.text!==row.messages[0]?.text){
     merged.set(row.id,row);
     changed=true;
    }
    if(!cached||cached.messages.length<=row.messages.length)upload.delete(row.id);
   }
   sessionChatHistory=[...merged.values()].sort((a,b)=>b.updatedAt-a.updatedAt);
-  try{localStorage.setItem(chatHistoryKey(),JSON.stringify(sessionChatHistory));}catch{}
-  if(changed&&ui.chat&&!ui.chat.trial)render();
-  const missing=[...upload.values()];
-  for(let i=0;current()&&i<missing.length;i+=20)await cloudWorkspace.history(owner,missing.slice(i,i+20));
- }).catch(()=>{
+  cacheHistory();
+  // Upload older sessions first. Isolate a rejected batch so it cannot block the rest.
+  const missing=[...upload.values()].reverse();
+  let rejected=0;
+  async function uploadBatch(batch){
+   if(!current())return;
+   try{await cloudWorkspace.history(owner,batch);}
+   catch(error){
+    if(![400,413,422].includes(error.status))throw error;
+    if(batch.length===1){rejected++;return;}
+    const mid=Math.ceil(batch.length/2);
+    await uploadBatch(batch.slice(0,mid));
+    await uploadBatch(batch.slice(mid));
+   }
+  }
+  for(let i=0;current()&&i<missing.length;i+=10)await uploadBatch(missing.slice(i,i+10));
   if(!current())return;
-  session.failed=true;
+  if(rejected){failure=rejected+' 段本机对话上传失败';throw new Error(failure);}
+  session.failed=false;
+  session.attempt=0;
+  if(changed&&ui.chat&&!ui.chat.trial)render();
+ }).catch(error=>{
+  if(!current())return;
+  session.failed=error.status===401?'登录已过期':failure;
+  const delay=[3000,10000,30000][session.attempt++];
+  if(delay)session.retry=setTimeout(()=>{if(current())syncHistory();},delay);
   if(ui.chat&&!ui.chat.trial)render();
  });
 }
 globalThis.addEventListener?.('online',()=>syncHistory());
+globalThis.document?.addEventListener?.('visibilitychange',()=>{
+ if(!document.hidden&&historySession?.failed)syncHistory();
+});
 function rememberChat(chat) {
  if(chat.trial||!assistantOwner)return true;
  const entry={id:chat.id,messages:structuredClone(chat.messages),updatedAt:Date.now()};
  syncHistory([entry]);
  sessionChatHistory=[entry,...chatHistory().filter(item=>item.id!==entry.id)];
- try{localStorage.setItem(chatHistoryKey(),JSON.stringify(sessionChatHistory));return true;}
- catch{return false;}
+ return cacheHistory();
 }
 function cancelPendingChange(chat) {
  if(!chat?.pendingChange)return;
@@ -416,7 +474,9 @@ export function syncAssistantSession(ui, state,render) {
  if(owner===assistantOwner)return false;
  cancelActiveVoice?.();
  assistantOwner=owner;
- historySession=owner&&cloudWorkspace?{owner,ui,render,queue:Promise.resolve()}:null;
+ delivered=new Set();
+ clearTimeout(historySession?.retry);
+ historySession=owner&&cloudWorkspace?{owner,ui,render,attempt:0,queue:Promise.resolve()}:null;
  syncHistory();
  sessionChatHistory=[];
  cancelPendingChange(ui.chat);

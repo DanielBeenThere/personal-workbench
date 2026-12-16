@@ -1,13 +1,13 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.13.1';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.13.1';
-import {configureOutlook} from './outlook-view.js?v=v1.13.1';
-import {searchWorkspace} from './workspace-search.js?v=v1.13.1';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.13.1';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.1';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.13.1';
-import {configurePlanner} from './planner-view.js?v=v1.13.1';
-import {plannedTaskPath} from './planner.js?v=v1.13.1';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.13.1';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.13.2';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.13.2';
+import {configureOutlook} from './outlook-view.js?v=v1.13.2';
+import {searchWorkspace} from './workspace-search.js?v=v1.13.2';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.13.2';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.2';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.13.2';
+import {configurePlanner} from './planner-view.js?v=v1.13.2';
+import {plannedTaskPath} from './planner.js?v=v1.13.2';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.13.2';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -506,6 +506,7 @@ function render(origin) {
   lastRenderedDay=localDay();
   const data=state();
   syncAssistantSession(ui,data,render);
+  archiveReminders(dueReminders(data));
   resumeCloudView(data);
   const theme=data.session&&data.settings.appearance==='warm'?'warm':'cool';
   document.documentElement.dataset.theme=theme;
@@ -1177,9 +1178,10 @@ window.addEventListener('focus',()=>{if(cloudWorkspace&&state().session)void ref
 setInterval(()=>{if(cloudWorkspace&&ui.section==='agent-connect'&&!document.hidden)void refreshAgentConnections(helpers);},4000);
 setInterval(()=>{
  if(!ui.dialog&&!ui.chat&&!ui.section&&['today','themes','deadlines'].includes(ui.page)&&lastRenderedDay!==localDay())render();
+ const current=state(),notices=dueReminders(current);
+ archiveReminders(notices);
  const dot=app.querySelector('.assistant-unread');
  if(!dot)return;
- const current=state(),notices=dueReminders(current);
  const daily=hasUnreadDailyFocus(current);
  const unread=daily||notices.some(item=>item.unread);
  if(unread&&ui.chat&&!ui.chat.trial&&!ui.chat.searchOpen&&!ui.dialog){
