@@ -1,6 +1,14 @@
 {
-  "version": "v1.13.0",
+  "version": "v1.13.1",
   "releases": [
+    {
+      "version": "v1.13.1",
+      "date": "2026-12-16",
+      "bump": "patch",
+      "changes": [
+        "修复截止日期读取 Outlook 日程时误报连接失效的问题，兼容已有授权。"
+      ]
+    },
     {
       "version": "v1.13.0",
       "date": "2026-12-16",
