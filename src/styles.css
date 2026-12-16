@@ -617,7 +617,22 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .dropdown>label{font-size:13px;color:var(--sub);font-weight:650}
 .message-sources{margin:8px 0 0;padding-left:19px;font-size:12px}.message-sources a{color:var(--strong-accent)}
 
-.deadline-entries{display:grid;gap:8px}
+/* Outlook cards use the same structure on both themes. */
+:root{--outlook-bg:#eaf5f2;--outlook-line:#bfdbd3;--outlook-edge:#548a7d;--outlook-ink:#255b51}
+:root[data-theme="warm"]{--outlook-bg:#eff1e4;--outlook-line:#d4ddc1;--outlook-edge:#788b56;--outlook-ink:#465633}
+.deadline-entries,.outlook-copy,.outlook-tag{display:grid;gap:5px}
+.deadline-entries{gap:8px}
+.outlook-card,.outlook-hero,.outlook-receipt{background:var(--outlook-bg);border:1px solid var(--outlook-line);color:var(--outlook-ink);border-radius:12px;overflow-wrap:anywhere}
+.outlook-card{width:100%;min-height:64px;padding:12px 14px;border-inline-start:3px solid var(--outlook-edge)}
+.outlook-copy{min-width:0}.outlook-copy>strong{font-size:16px}.outlook-copy>small{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.outlook-card-actions{display:flex;justify-content:flex-end;margin-top:8px}
+.outlook-connected{color:var(--outlook-ink);font-weight:700}
+.outlook-hero{padding:16px}.outlook-hero h2{color:var(--ink);margin:6px 0 12px}.outlook-hero p{margin-bottom:5px}
+.outlook-detail,.outlook-connection{overflow-wrap:anywhere}
+.outlook-detail dl,.outlook-connection dl{margin:0}.outlook-detail dl>div,.outlook-connection dd{padding:12px 0;border-bottom:1px solid var(--line)}
+.outlook-detail dt,.outlook-connection dt{color:var(--sub);font-size:12px}.outlook-detail dd,.outlook-connection dd{margin:5px 0 0;white-space:pre-wrap}.outlook-connection dt{margin-top:12px}.outlook-connection dd{padding-top:0}
+.outlook-more{text-align:center;padding:10px 0 22px}
+.outlook-receipt{margin-top:8px;padding:10px;display:grid;gap:5px}.outlook-receipt a{color:var(--strong-accent)}
 
 :root{
  --plan-hero-base:radial-gradient(ellipse at 93% 8%,#5579c9a0,transparent 66%),linear-gradient(117deg,#183468 0%,#264c94 64%,#416db5 100%);

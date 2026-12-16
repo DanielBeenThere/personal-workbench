@@ -1,4 +1,4 @@
-import { createCloudData } from "./cloud-data.js?v=v1.10.1";
+import { createCloudData } from "./cloud-data.js?v=v1.11.0";
 
 export const cloudMode = Boolean(globalThis.document?.querySelector('meta[name="workbench-cloud"]')) ||
   new URLSearchParams(globalThis.location?.search).get("cloud") === "1";
@@ -223,6 +223,13 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
       const accessToken=await token();
       if(user!==identity)throw new Error("登录账号已变化。");
       return data.agentRequest(action,accessToken,body);
+    },
+    async outlookRequest(action, body) {
+      const user = identity;
+      if (!user) throw new Error("请先登录工作台。");
+      const accessToken = await token();
+      if (user !== identity) throw new Error("登录账号已变化。");
+      return data.outlookRequest(action, accessToken, body);
     },
     async modelRequest(path, init) {
       const action = /^\/api\/deepseek\/(models|chat|search)$/.exec(path)?.[1];

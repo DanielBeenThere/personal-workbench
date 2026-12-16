@@ -1,16 +1,16 @@
-import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.10.1";
+import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.11.0";
 
 const workspacePath = "/rest/v1/workbench_workspaces";
 
 export function createCloudData(fetcher = globalThis.fetch) {
-  async function request(path, { token, method = "GET", body, representation = false } = {}) {
+  async function request(path, { token, method = "GET", body, representation = false, timeout = 15000 } = {}) {
     const headers = { apikey: publishableKey };
     if (token) headers.Authorization = `Bearer ${token}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (representation) headers.Prefer = "return=representation";
     const response = await fetcher(new URL(path, supabaseUrl), {
       method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(timeout),
     });
     const data = response.status === 204 ? null : await response.json();
     if (!response.ok) {
@@ -31,6 +31,9 @@ export function createCloudData(fetcher = globalThis.fetch) {
   return {
     agentRequest(action, token, body) {
       return request("/functions/v1/workbench-mcp/manage/"+action, {token, method:"POST", body});
+    },
+    outlookRequest(action, token, body) {
+      return request("/functions/v1/workbench-outlook/"+action, {token, method:"POST", body, timeout:55000});
     },
     modelRequest(action, token, init) {
       return fetcher(new URL(`/functions/v1/workbench-deepseek/${action}`, supabaseUrl), {

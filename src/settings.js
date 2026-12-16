@@ -1,16 +1,17 @@
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.10.1';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.10.1';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.10.1';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.10.1';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.10.1';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.10.1';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.10.1';
-import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.10.1';
-import {assignmentLabel} from './agent-preview.js?v=v1.10.1';
-import {splashAction,splashSettingsView} from './splash.js?v=v1.10.1';
+import {eventDate,eventTime} from './outlook.js?v=v1.11.0';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.11.0';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.11.0';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.11.0';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.11.0';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.11.0';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.11.0';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.11.0';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.11.0';
+import {assignmentLabel} from './agent-preview.js?v=v1.11.0';
+import {splashAction,splashSettingsView} from './splash.js?v=v1.11.0';
 export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
 export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
-import {releaseLog,releases} from './releases.js?v=v1.10.1';
+import {releaseLog,releases} from './releases.js?v=v1.11.0';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -115,12 +116,14 @@ export function settingsView(h) {
  const connection=modelConnection(settings);
  const appearance=settings.appearance==='warm'?'warm':'cool';
  if(agentIntegrationEnabled&&(ui.section==='agents'||ui.section.startsWith('agent-')))return agentPreviewView(h);
+ if(ui.section==='external')return h.outlook.settings(h,toggle);
  if(['splash','splash-wallpaper','splash-position'].includes(ui.section))return splashSettingsView(h,settings);
  if(ui.section==='settings')return `${toolbar('设置','返回当前板块')}<div class="settings-stack">
   <section class="settings-card"><h2>账号</h2><div class="identity">${accountAvatar()}<strong>${esc(account.displayName||account.email||'Daniel')}</strong></div><div class="button-row">${button('修改昵称','setting-section','','data-value="nickname"')}${cloudWorkspace?'':button('修改密码','setting-section','','data-value="password"')}${button('上传头像','setting-section','','data-value="avatar"')}</div></section>
   <section class="settings-card"><h2 id="appearance-heading">外观</h2><div class="button-row" role="group" aria-labelledby="appearance-heading">${[['cool','冷色调'],['warm','暖色调']].map(([key,label])=>button(label,'appearance',appearance===key?'selected':'',`data-value="${key}" aria-pressed="${appearance===key}"`)).join('')}${button('开屏画面','setting-section','','data-value="splash"')}</div></section>
   <section class="settings-card"><h2>小助手与模型</h2><p class="muted">DeepSeek · ${connection.status==='connected'?'已连接':'未连接'}</p><div class="button-row">${button('配置 API Key','setting-section','','data-value="model"')}${button('个性化小助手','setting-section','','data-value="personalization"')}</div></section>
-  ${agentIntegrationEnabled?`<section class="settings-card"><header class="row-head"><div><h2>Agent 接入</h2><p class="muted">查看和管理已连接的 Agent</p></div>${button('管理','setting-section','','data-value="agents" aria-label="管理 Agent"')}</header></section>`:''}
+  ${agentIntegrationEnabled?`<section class="settings-card"><header class="row-head settings-card-entry"><div><h2>Agent 接入</h2><p class="muted">查看和管理已连接的 Agent</p></div>${button('管理','setting-section','','data-value="agents" aria-label="管理 Agent"')}</header></section>`:''}
+  <section class="settings-card"><header class="row-head settings-card-entry"><div><h2>连接外部应用</h2><p class="muted">Outlook日历等</p></div>${button('管理','setting-section','','data-value="external" aria-label="管理外部应用"')}</header></section>
   <section class="settings-card"><h2>数据与备份</h2><div class="button-row">${button('导出备份','export-backup')}${button('从备份导入','import-backup','','title="支持 JSON 备份和旧版 HTML 待办清单"')}</div>${cloudWorkspace?'':toggle('自动备份','auto-backup',settings.autoBackup)}<input hidden id="backup-input" type="file" accept=".json,.html,.htm,application/json,text/html" data-onchange="backup-file"></section>
   ${button('退出登录','logout','danger')}
   <footer class="settings-version"><span>版本 ${esc(releases[0].version)}${isReleaseBuild?'':' · 本地预览'}</span>${button('更新日志','setting-section','text-button','data-value="release-history"')}</footer>
@@ -177,6 +180,11 @@ export function ideaView(h) {
  return `${toolbar('灵感池','任务清单')}<div class="ideas-list">${state().ideas.map(item=>button(`<span><strong>${esc(item.title)}</strong><small>${esc(item.body)}</small></span><b>›</b>`,'idea-open','idea-tile',`data-id="${esc(item.id)}"`)).join('')||empty('暂无灵感。')}</div><div class="idea-dock">${button('记下灵感','idea-new','soft')}<p class="muted">点按输入文字 · 长按直接说话</p></div>`;
 }
 
+function outlookReceipt(event,esc,safeURL) {
+ const url=safeURL(event.link);
+ return `<section class="outlook-receipt"><strong>${esc(event.title)}</strong><span>${esc(eventDate(event))} · ${esc(eventTime(event))}</span>${url?`<a href="${url}" target="_blank" rel="noopener noreferrer">在 Outlook 打开 ↗</a>`:''}</section>`;
+}
+
 export function chatView(h) {
  const {ui,state,button,avatar,esc,primary,safeURL}=h;
  const {trial,messages,pending,draft,progress,searchOpen,searchQuery,limit}=ui.chat;
@@ -196,7 +204,7 @@ export function chatView(h) {
  }
  const header=`${panel}<header><div class="chat-title">${avatar(settings.avatar)}<div><strong id="chat-heading">${esc(settings.name||'小助手')}</strong>${trial?'<small>试聊 · 使用当前设置</small>':''}</div></div><div class="chat-actions">${controls}${closeButton}</div></header>`;
  return `${header}
- <div class="chat-scroll" role="log" ${older?'data-has-older':''}>${older?button('↑ 上滑查看更早消息','chat-older','text-button chat-older'):''}${visibleMessages.map((item,index)=>`${trial?'':chatDateLabel(item,visibleMessages[index-1])}<div class="message ${item.role==='user'?'outgoing':'incoming'}" ${item.messageKey?`data-message-key="${esc(item.messageKey)}" ${item.messageKey===ui.chat.highlighted?'data-highlighted':''}`:''}>${item.role==='user'?'':avatar(settings.avatar)}<div>${esc(item.text)}${item.sources?.length?`<ul class="message-sources">${item.sources.map(source=>{const url=safeURL(source.url);return url?`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(source.title||source.name||'来源')}</a></li>`:'';}).join('')}</ul>`:''}</div></div>`).join('')}
+ <div class="chat-scroll" role="log" ${older?'data-has-older':''}>${older?button('↑ 上滑查看更早消息','chat-older','text-button chat-older'):''}${visibleMessages.map((item,index)=>`${trial?'':chatDateLabel(item,visibleMessages[index-1])}<div class="message ${item.role==='user'?'outgoing':'incoming'}" ${item.messageKey?`data-message-key="${esc(item.messageKey)}" ${item.messageKey===ui.chat.highlighted?'data-highlighted':''}`:''}>${item.role==='user'?'':avatar(settings.avatar)}<div>${esc(item.text)}${item.outlookReceipts?.map(event=>outlookReceipt(event,esc,safeURL)).join("")||""}${item.sources?.length?`<ul class="message-sources">${item.sources.map(source=>{const url=safeURL(source.url);return url?`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(source.title||source.name||'来源')}</a></li>`:'';}).join('')}</ul>`:''}</div></div>`).join('')}
  ${pending&&!ui.chat.pendingChange?`<div class="message incoming">${avatar(settings.avatar)}<div>${esc(progress||'正在思考')} <span class="typing">● ● ●</span></div></div>`:''}
  ${ui.chat.pendingChange?`<section class="guidance" aria-label="待确认的工作台操作"><p>${esc(ui.chat.pendingChange.description)}</p><div class="button-row">${button('取消操作','assistant-cancel')}${button('确认操作','assistant-confirm','primary')}</div></section>`:''}</div>
  <form data-form="chat"><textarea class="chat-input" name="message" rows="1" enterkeyhint="send" placeholder="输入消息" aria-label="输入消息">${esc(draft||'')}</textarea>${primary('发送')}</form></section>`;
@@ -383,6 +391,12 @@ export async function settingsAction(action,h,event) {
  const control=event.target.closest('[data-action]')||event.target;
  const {value,id}=control.dataset;
  switch(action){
+  case 'outlook-write-toggle': {
+    const enabled=control.checked;
+    control.disabled=true;
+    try{await h.outlook.action(action,undefined,enabled);}finally{if(control.isConnected){control.checked=!enabled;control.disabled=false;}}
+    return;
+  }
   case 'auth-mode':if(value==='register'&&!cloudWorkspace&&ui.authMode!==value)refreshCaptcha(ui);ui.authMode=value;ui.authMessage='';render();return;
   case 'toggle-auth-password':{
    const input=document.getElementById(control.getAttribute('aria-controls'));
@@ -613,31 +627,36 @@ async function sendChat(h,text) {
  chat.draft='';
  chat.searchOpen=false;
  chat.pending=true;
+ const receipts=[], transactions=new Map();
+ const confirm=(description,perform)=>new Promise(resolve=>{
+  if(!isCurrent()||ui.chat!==chat){resolve({ok:false,canceled:true});return;}
+  chat.pendingChange={description,perform,owner,resolve};
+  render();
+ });
  rememberChat(chat);
  render();
  try{
   const {settings,account}=state();
+  const outlookConnection=await h.outlook.assistantConnection();
   const response=await model.send({
-   text:value,transcript:chat.transcript,thinking:settings.model.thinking,isCurrent,
+   text:value,transcript:chat.transcript,thinking:settings.model.thinking,isCurrent,outlook:Boolean(outlookConnection),outlookWrite:outlookConnection?.writeEnabled===true,
    assistant:chat.trial?ui.assistantDraft:settings.assistant,accountName:account.displayName,
    memory:memoryMarkdown(settings),
    onProgress(name, text){
-    chat.progress=text||(name==='read_workspace'?'正在查询工作台…':name==='change_workspace'?'正在处理工作台操作…':'正在处理…');
+    chat.progress=text||(name==='manage_outlook_calendar'?'正在处理 Outlook 日程…':name==='read_workspace'?'正在查询工作台…':name==='change_workspace'?'正在处理工作台操作…':'正在处理…');
     if(ui.chat===chat)render();
    },
    async runTool(name,args){
+    if(name==="manage_outlook_calendar")return h.outlook.tool(args,{isCurrent,confirm,receipts,transactions});
     await cloudWorkspace?.readForAssistant();
     if(!isCurrent())throw new Error('会话已关闭或账号已变化。');
-    const result=await runWorkspaceTool(api,name,args,(description,perform)=>new Promise(resolve=>{
-     chat.pendingChange={description,perform,owner,resolve};
-     if(ui.chat===chat)render();
-    }));
+    const result=await runWorkspaceTool(api,name,args,confirm);
     if(result?.ok!==false&&!result?.committed&&name!=='read_workspace')await cloudWorkspace?.readForAssistant();
     return result;
    },
   });
-  if(isCurrent())chat.messages.push({role:'assistant',text:response.body,sources:response.sources,at:Date.now()});
- }catch(error){if(isCurrent())chat.messages.push({role:'assistant',text:error.message,error:true,at:Date.now()});}
+  if(isCurrent())chat.messages.push({role:'assistant',text:response.body,sources:response.sources,outlookReceipts:receipts,at:Date.now()});
+ }catch(error){if(isCurrent())chat.messages.push({role:'assistant',text:receipts.length?"以下日程已在 Outlook 创建。小助手未能生成完整回复。":error.message,error:!receipts.length,outlookReceipts:receipts,at:Date.now()});}
  chat.pending=false;
  chat.progress='';
  const saved=!isCurrent()||rememberChat(chat);

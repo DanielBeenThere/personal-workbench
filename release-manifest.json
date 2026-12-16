@@ -1,6 +1,14 @@
 {
-  "version": "v1.10.1",
+  "version": "v1.11.0",
   "releases": [
+    {
+      "version": "v1.11.0",
+      "date": "2026-12-16",
+      "bump": "minor",
+      "changes": [
+        "连接 Outlook 默认日历，在截止日期查看日程，授权后可由小助手查询和管理日程。"
+      ]
+    },
     {
       "version": "v1.10.1",
       "date": "2026-12-15",

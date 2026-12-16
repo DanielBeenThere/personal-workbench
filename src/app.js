@@ -1,12 +1,13 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.10.1';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.10.1';
-import {searchWorkspace} from './workspace-search.js?v=v1.10.1';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.10.1';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.10.1';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.10.1';
-import {configurePlanner} from './planner-view.js?v=v1.10.1';
-import {plannedTaskPath} from './planner.js?v=v1.10.1';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.10.1';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.11.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.11.0';
+import {configureOutlook} from './outlook-view.js?v=v1.11.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.11.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.11.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.11.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.11.0';
+import {configurePlanner} from './planner-view.js?v=v1.11.0';
+import {plannedTaskPath} from './planner.js?v=v1.11.0';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.11.0';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -57,7 +58,8 @@ const toolbar = (title,back='') => `<header class="page-header"><div class="page
 const floatingBack = () => button('<span aria-hidden="true"></span>','back','floating-back','aria-label="返回上一级"');
 const editConfirmation = action => `<footer class="edit-confirm">${button('确认',action,'primary full')}</footer>`;
 const empty = text=>`<p class="empty">${text}</p>`;
-const helpers = {ui,state,api,esc,button,primary,field,area,select,option,checkbox,avatar,toolbar,empty,safeURL,makeId,prettyDate};
+const outlook=configureOutlook({cloudWorkspace,state,localDay,ui,render,notify,confirmation:(...args)=>confirmation(...args)});
+const helpers = {outlook,ui,state,api,esc,button,primary,field,area,select,option,checkbox,avatar,toolbar,empty,safeURL,makeId,prettyDate};
 const planner=configurePlanner(helpers,{localDay,render,notify,complete:(item)=>complete(item),createTask:picker=>openTask(null,null,null,picker),app});
 
 function navBar() {
@@ -113,18 +115,20 @@ function deadlines(data) {
   const today=localDay();
   let currentYear;
   const tasks=openDeadlines(data,today);
-  const days=[...tasks.keys()].sort();
+  const events=outlook.dates();
+  const days=[...new Set([...tasks.keys(),...events.keys()])].sort();
   const sections=days.map(day=>{
     const entries=tasks.get(day)||[];
+    const appointments=events.get(day)||[];
     const [year,month,date]=day.split('-').map(Number);
     const pastDue=day<today;
     const yearHeading=year===currentYear?'':`<h2 class="deadline-year">${year} 年</h2>`;
     currentYear=year;
     return `${yearHeading}<section class="deadline-day"><h3><time datetime="${day}"${pastDue?' class="overdue"':''}>${month} 月 ${date} 日</time><small>${day===today?'今天 · ':''}${deadlineWeekday.format(new Date(day))}</small></h3>
-      <div class="deadline-entries">${entries.map(({item,kind})=>
+      <div class="deadline-entries">${appointments.map(event=>outlook.eventCard(helpers,event)).join('')}${entries.map(({item,kind})=>
         taskItem(item,{card:true,kind,pastDue,deadlinePath:kind==='theme'?[]:plannedTaskPath(data,item.id)})).join('')}</div></section>`;
   }).join('');
-  return `${toolbar('今日重点')}<section class="deadline-list plan-deadlines">${planner.tabs()}${sections||empty('暂无有截止日期的任务。')}</section>`;
+  return `${toolbar('今日重点')}<section class="deadline-list plan-deadlines">${planner.tabs()}${sections||empty('暂无有截止日期的任务或日程。')}${outlook.footer(helpers)}</section>`;
 }
 
 function themeList() {
@@ -528,6 +532,7 @@ function render(origin) {
   const following=previousScroll ? previousScroll.scrollHeight-previousScroll.clientHeight-scrollPosition<=36 : true;
   lastRenderedRevision=data.revision;
   if(!data.session){
+    outlook.afterRender();
     historyObserver?.disconnect();
     viewPositions.clear();
     renderedView=undefined;
@@ -564,12 +569,12 @@ function render(origin) {
     ui.releaseLogCount=0;
     viewPositions.delete(viewKey());
   }
-  const settingsMode=Boolean(section&&section!=='groups');
+  const settingsMode=Boolean(section&&section!=='outlook-event'&&section!=='groups');
   const background=ui.dialog?.completing?ui.dialog.parent:ui.dialog?.background;
   const unreadAssistant=hasUnreadDailyFocus(data)||dueReminders(data).some(item=>item.unread);
-  const showBack=!ui.dialog&&(section||ui.page==='done'||ui.page==='ideas'||
+  const showBack=!ui.dialog&&((section&&section!=='outlook-event')||ui.page==='done'||ui.page==='ideas'||
     (ui.page==='search'&&ui.idea)||(ui.page==='themes'&&(ui.mobileTree||ui.editingThemes))||(ui.page==='rewards'&&ui.rewardPage));
-  const body=section==='groups'?`${toolbar('编辑分组','战略主题')}${groupList()}` : section ? settingsView(helpers) :
+  const body=section==='groups'?`${toolbar('编辑分组','战略主题')}${groupList()}` : section==='outlook-event'?outlook.detail(helpers) : section ? settingsView(helpers) :
     ui.page==='themes'?themes() : ui.page==='search'?(ui.idea?ideaView(helpers):workspaceSearch(data)) :
     ui.page==='ideas'?ideaView(helpers) : ui.page==='done'?history() : ui.page==='deadlines'?deadlines(data):
     ui.page==='rewards'?planner.rewardsView(data):planner.todayView(data);
@@ -580,6 +585,7 @@ function render(origin) {
   if(origin?.page)app.querySelector('.page').replaceWith(origin.page);
   if(origin?.dialogLayer)app.querySelector('.modal-layer:not([inert])').replaceWith(origin.dialogLayer);
   if(ui.launcher) Object.assign(app.querySelector('.assistant-launcher').style,{...ui.launcher,bottom:'auto'});
+  outlook.afterRender();
   markConnection();
   alignOverlay();
   const chatScroll=app.querySelector('.chat:not([inert]) .chat-scroll');
@@ -877,6 +883,7 @@ app.addEventListener('click',async event=>{
   if(action==='settings'){openSettings();return;}
   if(action==='back'){goBack();return;}
   if(action.startsWith('plan-')||action.startsWith('reward-')){planner.action(action,target);return;}
+  if(action.startsWith('outlook-')){target.disabled=true;try{await outlook.action(action,id);}finally{target.disabled=false;}return;}
   if(action==='workspace-search'){
    ui.searchOrigin={themeId:ui.themeId,mobileTree:ui.mobileTree,editingThemes:ui.editingThemes};
    Object.assign(ui,{page:'search',workspaceQuery:'',searchTheme:false,idea:null});
