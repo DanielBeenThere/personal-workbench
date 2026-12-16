@@ -1,4 +1,4 @@
-import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.12.0";
+import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.13.0";
 
 const workspacePath = "/rest/v1/workbench_workspaces";
 
@@ -29,6 +29,19 @@ export function createCloudData(fetcher = globalThis.fetch) {
   }
 
   return {
+    async loadChats(owner,token){
+      const rows=[];
+      let after='';
+      while(true){
+        const page=await request('/rest/v1/workbench_chats?select=id,messages,updatedAt:updated_at_ms&user_id=eq.'+encodeURIComponent(owner)+'&order=id.asc&limit=50'+after,{token});
+        if(!page.length)return rows;
+        rows.push(...page);
+        after='&id=gt.'+encodeURIComponent(page.at(-1).id);
+      }
+    },
+    saveChats(entries,token){
+      return request('/rest/v1/rpc/save_workbench_chats',{method:'POST',body:{entries},token});
+    },
     agentRequest(action, token, body) {
       return request("/functions/v1/workbench-mcp/manage/"+action, {token, method:"POST", body});
     },

@@ -1,7 +1,7 @@
-import { updateAssistantMemory } from "./assistant-memory.js?v=v1.12.0";
-import { reminderTime } from "./task-reminders.js?v=v1.12.0";
-import { applyTodayFocus, createApi, localDay } from "./domain.js?v=v1.12.0";
-import { runPlanningTool } from "./planning-tools.js?v=v1.12.0";
+import { updateAssistantMemory } from "./assistant-memory.js?v=v1.13.0";
+import { reminderTime } from "./task-reminders.js?v=v1.13.0";
+import { applyTodayFocus, createApi, localDay } from "./domain.js?v=v1.13.0";
+import { runPlanningTool } from "./planning-tools.js?v=v1.13.0";
 
 const fields = {
   tasks: ["title", "description", "themeId", "parentId", "status", "due", "workload", "remindAt", "assignee", "priority", "prerequisites", "progress", "guidance", "guidanceSummary", "guidancePrompt", "sourceIdeaId"],

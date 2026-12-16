@@ -1,4 +1,4 @@
-import { addCalendarDays,createOutlookClient,dayBoundary,eventDate,eventDays,eventTime,outlookTimeZone } from "./outlook.js?v=v1.12.0";
+import { addCalendarDays,createOutlookClient,dayBoundary,eventDate,eventDays,eventTime,outlookTimeZone } from "./outlook.js?v=v1.13.0";
 
 export function configureOutlook({ cloudWorkspace, state, localDay, ui, render, notify, confirmation }) {
   const owner = () => state().session ? (cloudWorkspace ? cloudWorkspace.getAccountId() : state().account.email) : null;

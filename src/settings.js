@@ -1,17 +1,17 @@
-import {eventDate,eventTime} from './outlook.js?v=v1.12.0';
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.12.0';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.12.0';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.12.0';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.12.0';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.12.0';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.12.0';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.12.0';
-import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.12.0';
-import {assignmentLabel} from './agent-preview.js?v=v1.12.0';
-import {splashAction,splashSettingsView} from './splash.js?v=v1.12.0';
+import {eventDate,eventTime} from './outlook.js?v=v1.13.0';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.13.0';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.13.0';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.13.0';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.13.0';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.13.0';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.13.0';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.13.0';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.0';
+import {assignmentLabel} from './agent-preview.js?v=v1.13.0';
+import {splashAction,splashSettingsView} from './splash.js?v=v1.13.0';
 export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
 export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
-import {releaseLog,releases} from './releases.js?v=v1.12.0';
+import {releaseLog,releases} from './releases.js?v=v1.13.0';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -204,7 +204,7 @@ export function chatView(h) {
  }
  const header=`${panel}<header><div class="chat-title">${avatar(settings.avatar)}<div><strong id="chat-heading">${esc(settings.name||'小助手')}</strong>${trial?'<small>试聊 · 使用当前设置</small>':''}</div></div><div class="chat-actions">${controls}${closeButton}</div></header>`;
  return `${header}
- <div class="chat-scroll" role="log" ${older?'data-has-older':''}>${older?button('↑ 上滑查看更早消息','chat-older','text-button chat-older'):''}${visibleMessages.map((item,index)=>`${trial?'':chatDateLabel(item,visibleMessages[index-1])}<div class="message ${item.role==='user'?'outgoing':'incoming'}" ${item.messageKey?`data-message-key="${esc(item.messageKey)}" ${item.messageKey===ui.chat.highlighted?'data-highlighted':''}`:''}>${item.role==='user'?'':avatar(settings.avatar)}<div>${esc(item.text)}${item.outlookReceipts?.map(event=>outlookReceipt(event,esc,safeURL)).join("")||""}${item.sources?.length?`<ul class="message-sources">${item.sources.map(source=>{const url=safeURL(source.url);return url?`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(source.title||source.name||'来源')}</a></li>`:'';}).join('')}</ul>`:''}</div></div>`).join('')}
+ <div class="chat-scroll" role="log" ${older?'data-has-older':''}>${!trial&&historySession?.failed?button('历史同步失败，点击重试','chat-retry','text-button'):''}${older?button('↑ 上滑查看更早消息','chat-older','text-button chat-older'):''}${visibleMessages.map((item,index)=>`${trial?'':chatDateLabel(item,visibleMessages[index-1])}<div class="message ${item.role==='user'?'outgoing':'incoming'}" ${item.messageKey?`data-message-key="${esc(item.messageKey)}" ${item.messageKey===ui.chat.highlighted?'data-highlighted':''}`:''}>${item.role==='user'?'':avatar(settings.avatar)}<div>${esc(item.text)}${item.outlookReceipts?.map(event=>outlookReceipt(event,esc,safeURL)).join("")||""}${item.sources?.length?`<ul class="message-sources">${item.sources.map(source=>{const url=safeURL(source.url);return url?`<li><a href="${url}" target="_blank" rel="noopener noreferrer">${esc(source.title||source.name||'来源')}</a></li>`:'';}).join('')}</ul>`:''}</div></div>`).join('')}
  ${pending&&!ui.chat.pendingChange?`<div class="message incoming">${avatar(settings.avatar)}<div>${esc(progress||'正在思考')} <span class="typing">● ● ●</span></div></div>`:''}
  ${ui.chat.pendingChange?`<section class="guidance" aria-label="待确认的工作台操作"><p>${esc(ui.chat.pendingChange.description)}</p><div class="button-row">${button('取消操作','assistant-cancel')}${button('确认操作','assistant-confirm','primary')}</div></section>`:''}</div>
  <form data-form="chat"><textarea class="chat-input" name="message" rows="1" enterkeyhint="send" placeholder="输入消息" aria-label="输入消息">${esc(draft||'')}</textarea>${primary('发送')}</form></section>`;
@@ -240,7 +240,7 @@ function chatHistory() {
   if(Array.isArray(stored)){
    const known=new Map();
    for(const chat of [...stored,...sessionChatHistory]){
-    if(!known.has(chat.id)||chat.updatedAt>=known.get(chat.id).updatedAt)known.set(chat.id,chat);
+    if(!known.has(chat.id)||chat.messages.length>=known.get(chat.id).messages.length)known.set(chat.id,chat);
    }
    return [...known.values()].sort((a,b)=>b.updatedAt-a.updatedAt);
   }
@@ -354,9 +354,49 @@ export function searchResults({button,esc}, query) {
   return button(`<span><small>${esc(date)} · ${message.role==='user'?'你':'小助手'}</small><span>${snippet}</span></span><b aria-hidden="true">›</b>`,'chat-jump','chat-history-item',`data-id="${esc(message.messageKey)}"`);
  }).join('');
 }
+let historySession;
+function syncHistory(entries){
+ const session=historySession;
+ if(!session)return;
+ const {owner,ui,render}=session;
+ const current=()=>historySession===session;
+ session.queue=session.queue.then(async()=>{
+  if(!current())return;
+  if(entries&&!session.failed){
+   await cloudWorkspace.history(owner,entries);
+   return;
+  }
+  const remote=await cloudWorkspace.history(owner);
+  if(!current())return;
+  const local=chatHistory();
+  const merged=new Map(local.map(chat=>[chat.id,chat]));
+  const upload=new Map(merged);
+  let changed=session.failed;
+  session.failed=false;
+  for(const row of remote){
+   const cached=merged.get(row.id);
+   if(!cached||cached.messages.length<row.messages.length){
+    merged.set(row.id,row);
+    changed=true;
+   }
+   if(!cached||cached.messages.length<=row.messages.length)upload.delete(row.id);
+  }
+  sessionChatHistory=[...merged.values()].sort((a,b)=>b.updatedAt-a.updatedAt);
+  try{localStorage.setItem(chatHistoryKey(),JSON.stringify(sessionChatHistory));}catch{}
+  if(changed&&ui.chat&&!ui.chat.trial)render();
+  const missing=[...upload.values()];
+  for(let i=0;current()&&i<missing.length;i+=20)await cloudWorkspace.history(owner,missing.slice(i,i+20));
+ }).catch(()=>{
+  if(!current())return;
+  session.failed=true;
+  if(ui.chat&&!ui.chat.trial)render();
+ });
+}
+globalThis.addEventListener?.('online',()=>syncHistory());
 function rememberChat(chat) {
  if(chat.trial||!assistantOwner)return true;
  const entry={id:chat.id,messages:structuredClone(chat.messages),updatedAt:Date.now()};
+ syncHistory([entry]);
  sessionChatHistory=[entry,...chatHistory().filter(item=>item.id!==entry.id)];
  try{localStorage.setItem(chatHistoryKey(),JSON.stringify(sessionChatHistory));return true;}
  catch{return false;}
@@ -371,11 +411,13 @@ export function closeAssistantChat(ui) {
  if(ui.chat)Object.assign(ui.chat,{searchOpen:false,searchQuery:'',highlighted:null,limit:chatPageSize,scrollRequest:null});
  ui.chat=null;
 }
-export function syncAssistantSession(ui, state) {
+export function syncAssistantSession(ui, state,render) {
  const owner=state.session?(cloudWorkspace?cloudWorkspace.getAccountId():state.account.email):null;
  if(owner===assistantOwner)return false;
  cancelActiveVoice?.();
  assistantOwner=owner;
+ historySession=owner&&cloudWorkspace?{owner,ui,render,queue:Promise.resolve()}:null;
+ syncHistory();
  sessionChatHistory=[];
  cancelPendingChange(ui.chat);
  cancelPendingChange(retainedChat);
@@ -546,9 +588,10 @@ export async function settingsAction(action,h,event) {
    ui.assistantDraft=null;ui.assistantDetails=null;ui.section='settings';notify('助手设置已保存');return;
   }
   case 'assistant-trial':syncAssistant(ui);closeAssistantChat(ui);ui.chat=newChat(true);await sendChat(h,'我今天先做什么？');return;
+  case 'chat-retry':syncHistory();return;
   case 'chat-toggle':
    if(ui.chat)closeAssistantChat(ui);
-   else {ui.chat=retainedChat;markRemindersRead(api,dueReminders(state()));markDailyFocusRead(state());}
+   else {ui.chat=retainedChat;syncHistory();markRemindersRead(api,dueReminders(state()));markDailyFocusRead(state());}
    render();return;
   case 'chat-close':closeAssistantChat(ui);render();return;
   case 'chat-reset':
@@ -589,11 +632,16 @@ export async function settingsAction(action,h,event) {
   case 'chat-older':{
    const scroll=document.querySelector('.chat:not([inert]) .chat-scroll[data-has-older]');
    if(!scroll||!ui.chat)return;
-   const oldest=scroll.querySelector('[data-message-key]');
-   if(!oldest)return;
-   ui.chat.scrollRequest={key:oldest.dataset.messageKey,offset:oldest.getBoundingClientRect().top-scroll.getBoundingClientRect().top};
+   const previousHeight=scroll.scrollHeight;
+   const previousTop=Math.max(0,scroll.scrollTop);
    ui.chat.limit+=chatPageSize;
-   render();
+   const template=document.createElement('template');
+   template.innerHTML=chatView(h);
+   const next=template.content.querySelector('.chat-scroll');
+   if(!next)return;
+   scroll.toggleAttribute('data-has-older',next.hasAttribute('data-has-older'));
+   scroll.replaceChildren(...next.childNodes);
+   scroll.scrollTop=previousTop+scroll.scrollHeight-previousHeight;
    return;
   }
   case 'assistant-cancel':
@@ -678,7 +726,7 @@ async function sendChat(h,text) {
  chat.progress='';
  const saved=!isCurrent()||rememberChat(chat);
  if(ui.chat===chat){
-  if(saved)render();else notify('浏览器存储不可用，本次对话仅在当前页面保留。');
+  if(saved)render();else notify(cloudWorkspace?'本地缓存不可用，请在云端同步完成前保持页面打开。':'浏览器存储不可用，本次对话仅在当前页面保留。');
   const reply=chat.messages.at(-1);
   if(reply?.role==='assistant')document.querySelector('#assistant-announcement').textContent=reply.text;
  }
@@ -726,9 +774,11 @@ export function bindVoice(h) {
  document.addEventListener('click',event=>{
   if(blockClick&&event.target.closest(voiceTarget)){event.stopPropagation();event.preventDefault();blockClick=false;}
  },true);
- document.addEventListener('contextmenu',event=>{
-  if(press&&event.target.closest(voiceTarget)===press.node)event.preventDefault();
- });
+ for(const name of ['contextmenu','selectstart','dragstart','touchmove']){
+  document.addEventListener(name,event=>{
+   if(press&&event.cancelable)event.preventDefault();
+  },{capture:true,passive:false});
+ }
  const releaseDevices=gesture=>{
   clearTimeout(gesture.limit);
   if(gesture.recorder?.state==='recording')gesture.recorder.stop();
@@ -778,7 +828,7 @@ export function bindVoice(h) {
   const overlay=document.createElement('div');
   gesture.overlay=overlay;
   overlay.className='voice-overlay';
-  overlay.innerHTML='<div><strong role="status">正在打开麦克风…</strong><p>松手后使用你的模型 API 转写</p></div>';
+  overlay.innerHTML='<div><strong role="status">正在打开麦克风…</strong></div>';
   document.body.appendChild(overlay);
   try{
    gesture.stream=await navigator.mediaDevices.getUserMedia({audio:true});
@@ -813,6 +863,7 @@ export function bindVoice(h) {
   node.setPointerCapture(event.pointerId);
   const gesture={id:event.pointerId,x:event.clientX,y:event.clientY,node,owner:assistantOwner};
   press=gesture;
+  node.classList.add('voice-pressing');
   gesture.timer=setTimeout(()=>{
    if(press!==gesture||gesture.dragged)return;
    if(gesture.owner!==assistantOwner)return;
@@ -821,7 +872,7 @@ export function bindVoice(h) {
   },450);
  });
  document.addEventListener('pointermove',event=>{
-  if(!press||press.id!==event.pointerId||!press.node.matches('.assistant-launcher')||Math.hypot(event.clientX-press.x,event.clientY-press.y)<12)return;
+  if(!press||press.cancel||press.id!==event.pointerId||!press.node.matches('.assistant-launcher')||Math.hypot(event.clientX-press.x,event.clientY-press.y)<12)return;
   clearTimeout(press.timer);
   if(!press.dragged)cancelRecording(press);
   press.dragged=true;blockClick=true;
@@ -833,6 +884,7 @@ export function bindVoice(h) {
  for(const name of ['pointerup','pointercancel'])document.addEventListener(name,event=>{
   if(!press||press.id!==event.pointerId)return;
   const gesture=press;
+  gesture.node.classList.remove('voice-pressing');
   press=null;
   clearTimeout(gesture.timer);
   if(gesture.dragged){

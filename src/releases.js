@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.13.0","date":"2026-12-16","bump":"minor","changes":["小助手对话历史按账号云端同步，自动合并当前浏览器中该账号的历史记录。","上滑可继续查看更早的消息，修复对话窗口触发整页刷新和搜索框双重边框。","优化长按录音，减少文字选取和手指移动造成的中断。","离开有改动的灵感时，可选择保存、放弃或继续编辑。"]},
   {"version":"v1.12.0","date":"2026-12-16","bump":"minor","changes":["长按录音使用当前账号的模型 API 转写，支持联网搜索的模型新连接时默认开启搜索。","每日计划支持每隔指定天、周、月或年重复，小助手和已授权 Agent 可同步管理。","账号设置支持验证旧密码后修改密码。","优化暖色版每日计划与截止日期切换区，修复标签跳动。"]},
   {"version":"v1.11.0","date":"2026-12-16","bump":"minor","changes":["连接 Outlook 默认日历，在截止日期查看日程，授权后可由小助手查询和管理日程。"]},
   {"version":"v1.10.1","date":"2026-12-15","bump":"patch","changes":["MCP 授权跳过开屏。确认授权后显示中英双语提示，再返回 Agent。"]},

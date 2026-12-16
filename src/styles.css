@@ -426,7 +426,12 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .chat-search-icon::after{content:'';position:absolute;right:-5px;bottom:-3px;width:6px;border-top:1.5px solid currentColor;transform:rotate(45deg)}
 .chat-history{overflow:auto;display:grid;align-content:start;gap:8px;padding:16px}
 .chat-search-field{display:flex;align-items:center;gap:7px;border:1px solid var(--hover-line);border-radius:10px;padding:0 10px;color:var(--strong-accent)}
-.chat-search-field .chat-search-input{border:0;padding-inline:4px;background:transparent}
+.chat .chat-search-field input.chat-search-input{border:0;outline:0;box-shadow:none;appearance:none;min-width:0;padding-inline:4px;background:transparent}
+.chat-search-field:focus-within{border-color:var(--accent)}
+.chat,.chat-scroll,.chat-history{overscroll-behavior-y:none}
+.chat-scroll{overflow-anchor:none}
+.chat-scroll>*{flex-shrink:0}
+:root:has(.chat:not([inert])){overscroll-behavior-y:none}
 .chat-search-results{display:grid;gap:10px}
 .chat-result-count{font-size:12px;color:var(--sub)}
 .chat-history-item.button{display:flex;width:100%;justify-content:space-between;text-align:left;background:var(--card)}
@@ -511,6 +516,12 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 [data-action=group-move]{touch-action:none}.group-row.dragging{border-color:var(--accent);background:var(--active)}
 .voice-overlay{position:fixed;z-index:42;inset:0;background:var(--voice-scrim);display:grid;align-items:end;justify-items:center;pointer-events:none}.voice-overlay>div{width:min(100%,440px);padding:34px 20px;text-align:center;background:var(--surface);border-radius:22px 22px 0 0;border:1px solid var(--line)}.voice-overlay strong{font-size:20px}.voice-overlay p{color:var(--sub);margin-top:13px}.voice-overlay .wave{display:block;letter-spacing:.6em;font-size:26px;color:var(--accent);animation:pulse .5s alternate infinite}
 .voice-overlay-controls{pointer-events:auto}
+.voice-overlay:not(.voice-overlay-controls){align-items:center}
+.voice-overlay:not(.voice-overlay-controls)>div{width:auto;max-width:90%;border-radius:18px;padding:20px 28px}
+.voice-pressing,.voice-pressing *,.assistant-launcher,.assistant-launcher img,.voice-button,[data-action="idea-new"]{
+ touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none
+}
+.chat .chat-input{touch-action:none;-webkit-touch-callout:none}
 .voice-actions{display:flex;justify-content:center;gap:10px;margin-top:16px}
 .voice-actions>.button{min-height:44px}
 @media(min-width:1024px){.task-dialog [data-form=task]>.form-footer{position:sticky;bottom:0;margin-inline:-28px;padding:12px 28px;background:var(--surface);border-top:1px solid var(--line);z-index:1}}

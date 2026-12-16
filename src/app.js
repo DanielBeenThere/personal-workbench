@@ -1,13 +1,13 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.12.0';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.12.0';
-import {configureOutlook} from './outlook-view.js?v=v1.12.0';
-import {searchWorkspace} from './workspace-search.js?v=v1.12.0';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.12.0';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.12.0';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.12.0';
-import {configurePlanner} from './planner-view.js?v=v1.12.0';
-import {plannedTaskPath} from './planner.js?v=v1.12.0';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.12.0';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.13.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.13.0';
+import {configureOutlook} from './outlook-view.js?v=v1.13.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.13.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.13.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.13.0';
+import {configurePlanner} from './planner-view.js?v=v1.13.0';
+import {plannedTaskPath} from './planner.js?v=v1.13.0';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.13.0';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -293,8 +293,9 @@ function dialogHTML(d,underlay=false) {
   const converting=d.kind==='confirm'&&Number.isInteger(d.promotedCount);
   if(d.kind==='task'){title=d.parent?.view==='pick-task'?'新建任务':'编辑任务';content=taskForm(d.item);extra='task-dialog';}
   if(d.kind==='unsaved-task'){
-    title='保存任务修改？';
-    content=`<p class="muted">任务有未保存的修改。</p><footer class="task-exit-actions">
+    const subject=d.idea?'灵感':'任务';
+    title='保存'+subject+'修改？';
+    content=`<p class="muted">${subject}有未保存的修改。</p><footer class="task-exit-actions">
       ${button('继续编辑','close-dialog','text-button')}
       ${button('不保存','task-discard-exit','text-button')}
       ${button('保存并离开','task-save-exit','primary')}
@@ -504,7 +505,7 @@ document.addEventListener('visibilitychange',()=>{
 function render(origin) {
   lastRenderedDay=localDay();
   const data=state();
-  syncAssistantSession(ui,data);
+  syncAssistantSession(ui,data,render);
   resumeCloudView(data);
   const theme=data.session&&data.settings.appearance==='warm'?'warm':'cool';
   document.documentElement.dataset.theme=theme;
@@ -716,7 +717,18 @@ const openTask = (id,parent=null,idea=null,picker=null) => {
  render();
 };
 const close = () => {ui.dialog=ui.dialog?.parent||null;render();};
+function dirtyIdea(){
+ if(!ui.idea||ui.section)return false;
+ const original=state().ideas.find(item=>item.id===ui.idea.id);
+ return ['title','body'].some(key=>(ui.idea[key]||'')!==(original?.[key]||''));
+}
 function askBeforeTaskExit(leave) {
+ if(!ui.dialog&&dirtyIdea()){
+  ui.sidebar=false;
+  ui.dialog={kind:'unsaved-task',idea:true,leave};
+  render();
+  return true;
+ }
  const editor=ui.dialog;
  if(editor?.kind!=='task'||editor.original==null)return false;
  readTaskDraft();
@@ -727,6 +739,7 @@ function askBeforeTaskExit(leave) {
 }
 const requestClose=()=>{if(!askBeforeTaskExit(close))close();};
 function goBack() {
+ if(!ui.sidebar&&!ui.dialog&&dirtyIdea()&&askBeforeTaskExit(render))return;
  if(ui.splashPreview){ui.splashPreview=false;render();return;}
  if(ui.sidebar){toggleMobileSidebar();return;}
  if(ui.dialog){
@@ -939,6 +952,14 @@ app.addEventListener('click',async event=>{
   if(action==='close-dialog'){requestClose();return;}
   if(action==='task-discard-exit'||action==='task-save-exit'){
    const {parent,leave}=ui.dialog;
+   if(ui.dialog.idea){
+    ui.dialog=null;
+    if(action==='task-save-exit'){
+     await settingsAction('form:idea',helpers,event);
+     if(ui.idea)return;
+    }else ui.idea=null;
+    leave();return;
+   }
    if(action==='task-discard-exit'){parent.original=null;ui.dialog=parent;leave();return;}
    target.disabled=true;
    ui.dialog=parent;
@@ -1000,6 +1021,7 @@ app.addEventListener('change',async event=>{
  if(input.matches('[data-onchange]'))settingsAction(input.dataset.onchange,helpers,event).catch(error=>notify(error.message));
 });
 app.addEventListener('input',event=>{
+ if(ui.idea&&event.target.closest('[data-form="idea"]')&&['title','body'].includes(event.target.name))ui.idea[event.target.name]=event.target.value;
  if(ui.dialog?.kind==='task'&&event.target.form?.dataset.form==='task')applyTaskFields(event.target.form);
  planner.input(event.target);
  updateSplashDraft(event.target,ui);
@@ -1017,11 +1039,32 @@ app.addEventListener('input',event=>{
 app.addEventListener('toggle',event=>{
  if(event.target.isConnected&&event.target.matches('[data-assistant-details]'))syncAssistant(ui);
 },true);
-app.addEventListener('scroll',event=>{
- const target=event.target;
- if(target.matches?.('.chat:not([inert]) .chat-scroll[data-has-older]')&&target.scrollTop<=4&&target.scrollHeight>target.clientHeight){
+function loadEarlierChat(target,event){
+ if(target?.matches?.('.chat:not([inert]) .chat-scroll[data-has-older]')&&target.scrollTop<=4){
   settingsAction('chat-older',helpers,event).catch(error=>notify(error.message));
  }
+}
+app.addEventListener('wheel',event=>{
+ if(event.deltaY<0)loadEarlierChat(event.target.closest('.chat-scroll'),event);
+},{passive:true});
+let chatTouchY;
+app.addEventListener('touchstart',event=>{
+ chatTouchY=event.touches.length===1?event.touches[0].clientY:undefined;
+},{passive:true});
+app.addEventListener('touchmove',event=>{
+ if(chatTouchY===undefined||event.touches.length!==1||!event.target.closest('.chat'))return;
+ const y=event.touches[0].clientY;
+ const distance=y-chatTouchY;
+ chatTouchY=y;
+ const scroll=event.target.closest('.chat-scroll,.chat-history,.chat-input');
+ if(!scroll||distance>0&&scroll.scrollTop<=0||distance<0&&scroll.scrollTop+scroll.clientHeight>=scroll.scrollHeight){
+  if(event.cancelable)event.preventDefault();
+  if(distance>0)loadEarlierChat(scroll,event);
+ }
+},{passive:false});
+app.addEventListener('scroll',event=>{
+ const target=event.target;
+ loadEarlierChat(target,event);
 },true);
 window.addEventListener('scroll',()=>{
  if(ui.section!=='agent-logs'||ui.dialog||window.scrollY<=(ui.agentLogs?.loadedAt??0))return;
@@ -1030,7 +1073,7 @@ window.addEventListener('scroll',()=>{
 },{passive:true});
 window.addEventListener('beforeunload',event=>{
  const editor=ui.dialog?.kind==='task'?ui.dialog:ui.dialog?.parent;
- if(editor?.kind==='task'&&editor.original!=null&&editor.original!==JSON.stringify(editor.item)){
+ if(dirtyIdea()||(editor?.kind==='task'&&editor.original!=null&&editor.original!==JSON.stringify(editor.item))){
   event.preventDefault();
   event.returnValue='';
  }
@@ -1112,7 +1155,7 @@ window.addEventListener('workbench-cloud-status',()=>{
 });
 api.store.subscribe(next=>{
  queueMicrotask(()=>{
-  const changedAccount=syncAssistantSession(ui,next);
+  const changedAccount=syncAssistantSession(ui,next,render);
   if(changedAccount){
    clearTimeout(ui.agentConsentApproved?.timer);
    ui.agentConsentApproved=null;

@@ -1,4 +1,4 @@
-import { createCloudData } from "./cloud-data.js?v=v1.12.0";
+import { createCloudData } from "./cloud-data.js?v=v1.13.0";
 
 export const cloudMode = Boolean(globalThis.document?.querySelector('meta[name="workbench-cloud"]')) ||
   new URLSearchParams(globalThis.location?.search).get("cloud") === "1";
@@ -217,6 +217,15 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
   return {
     getStatus: () => status,
     getAccountId: () => identity?.id,
+    async history(owner, entries){
+      const check=()=>{if(!owner||owner!==identity?.id)throw new Error('账号已变化');};
+      check();
+      const access=await token();
+      check();
+      const result=await (entries?data.saveChats(entries,access):data.loadChats(owner,access));
+      check();
+      return result;
+    },
     async agentRequest(action, body={}) {
       const user=identity;
       if(!user)throw new Error("请先登录工作台。");
