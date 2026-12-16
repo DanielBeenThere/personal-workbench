@@ -1,4 +1,4 @@
-import { createCloudData } from "./cloud-data.js?v=v1.13.2";
+import { createCloudData } from "./cloud-data.js?v=v1.13.3";
 
 export const cloudMode = Boolean(globalThis.document?.querySelector('meta[name="workbench-cloud"]')) ||
   new URLSearchParams(globalThis.location?.search).get("cloud") === "1";
@@ -12,6 +12,7 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
   const sessionKey = "personal-workbench:supabase-session";
   const rememberedKey = sessionKey + ":remembered";
   let session;
+  let restorePaused = false;
   let rememberUntil;
   let identity;
   let state = blank;
@@ -216,6 +217,12 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
 
   return {
     getStatus: () => status,
+    restorePaused: () => restorePaused,
+    switchLogin() {
+      if (!restorePaused) return;
+      restorePaused = false;
+      endSession();
+    },
     getAccountId: () => identity?.id,
     async history(owner, entries){
       const check=()=>{if(!owner||owner!==identity?.id)throw new Error('账号已变化');};
@@ -363,10 +370,18 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
       },
       async login({ email, password, keepSignedIn = false }) {
         try {
-          await activate(await data.signIn(email.trim(), password));
+          const signedIn = await data.signIn(email.trim(), password);
           rememberUntil = keepSignedIn ? Date.now() + rememberFor : null;
-          remember(session);
+          globalThis.localStorage?.removeItem(rememberedKey);
+          remember(signedIn);
+          await activate(signedIn);
+          setStatus("");
         } catch (error) {
+          if (session && !identity && (error.transient || error.status >= 500)) {
+            restorePaused = true;
+            setStatus("登录成功，暂时无法加载工作台。");
+            return;
+          }
           endSession();
           if (error.code === "invalid_credentials") throw new Error("邮箱或密码不正确。");
           throw error;
@@ -382,21 +397,35 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
       try {
         const stored = JSON.parse(globalThis.sessionStorage?.getItem(sessionKey) || "null");
         const remembered = readRemembered();
-        if (stored) await activate(stored);
-        else if (remembered?.expiresAt > Date.now()) {
-          rememberUntil = remembered.expiresAt;
+        const saved = stored || (remembered?.expiresAt > Date.now() && remembered.session);
+        if (saved) {
+          rememberUntil = stored ? null : remembered.expiresAt;
           setStatus("正在恢复登录…");
-          await activate(remembered.session);
+          try {
+            await activate(saved);
+          } catch (error) {
+            if (!session || !(error.transient || error.status >= 500 || error.name === "TimeoutError")) throw error;
+            await new Promise(resolve => setTimeout(resolve, 800));
+            await activate(session);
+          }
           setStatus("");
         } else if (remembered) {
           globalThis.localStorage?.removeItem(rememberedKey);
         }
-      } catch {
-        rememberUntil = null;
-        remember(null);
-        setStatus("暂未恢复登录，请重新登录。");
+      } catch (error) {
+        if (session && (error.transient || error.status >= 500 || error.name === "TimeoutError")) {
+          restorePaused = true;
+          setStatus("暂时无法连接工作台，已保留登录信息。");
+        } else {
+          rememberUntil = null;
+          remember(null);
+          setStatus("暂未恢复登录，请重新登录。");
+        }
       }
-      globalThis.addEventListener("online", refreshWorkspace);
+      globalThis.addEventListener("online", () => {
+        if (restorePaused) globalThis.location.reload();
+        else void refreshWorkspace();
+      });
       globalThis.addEventListener("focus", refreshWorkspace);
       globalThis.addEventListener("beforeunload", event => {
         if (hasChanges()) event.preventDefault();

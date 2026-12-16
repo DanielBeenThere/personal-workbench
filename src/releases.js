@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.13.3","date":"2026-12-16","bump":"patch","changes":["恢复登录时遇到临时网络故障会自动重试，保留登录信息并支持手动重连。"]},
   {"version":"v1.13.2","date":"2026-12-16","bump":"patch","changes":["任务到期和定时提醒随对话按账号保存，任务完成或删除后仍可搜索提醒原文。","历史同步失败时自动重试，部分记录上传失败不再阻塞其他记录，重试按钮居中显示。"]},
   {"version":"v1.13.1","date":"2026-12-16","bump":"patch","changes":["修复截止日期读取 Outlook 日程时误报连接失效的问题，兼容已有授权。"]},
   {"version":"v1.13.0","date":"2026-12-16","bump":"minor","changes":["小助手对话历史按账号云端同步，自动合并当前浏览器中该账号的历史记录。","上滑可继续查看更早的消息，修复对话窗口触发整页刷新和搜索框双重边框。","优化长按录音，减少文字选取和手指移动造成的中断。","离开有改动的灵感时，可选择保存、放弃或继续编辑。"]},

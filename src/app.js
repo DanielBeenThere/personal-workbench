@@ -1,13 +1,13 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.13.2';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.13.2';
-import {configureOutlook} from './outlook-view.js?v=v1.13.2';
-import {searchWorkspace} from './workspace-search.js?v=v1.13.2';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.13.2';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.2';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.13.2';
-import {configurePlanner} from './planner-view.js?v=v1.13.2';
-import {plannedTaskPath} from './planner.js?v=v1.13.2';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.13.2';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.13.3';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.13.3';
+import {configureOutlook} from './outlook-view.js?v=v1.13.3';
+import {searchWorkspace} from './workspace-search.js?v=v1.13.3';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.13.3';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.3';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.13.3';
+import {configurePlanner} from './planner-view.js?v=v1.13.3';
+import {plannedTaskPath} from './planner.js?v=v1.13.3';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.13.3';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -543,6 +543,10 @@ function render(origin) {
     planner.observe();
     if(ui.page==='search')ui.page='today';
     ui.defaultTheme=false;
+    if(cloudWorkspace?.restorePaused()){
+      app.innerHTML='<main class="auth" data-cloud-restoring><div class="editor"><p role="status">'+esc(cloudWorkspace.getStatus())+'</p>'+button('重试连接','retry-login','primary')+button('退出并重新登录','switch-login','text-button')+'</div></main>';
+      return;
+    }
     app.innerHTML=cloudWorkspace?.getStatus()==='正在恢复登录…'
       ? '<main class="auth" data-cloud-restoring><p role="status">正在恢复登录…</p></main>'
       : authView(helpers)+cloudStatusNotice();
@@ -892,6 +896,8 @@ app.addEventListener('click',async event=>{
  const {action,id,value,parent}=target.dataset;
  try {
  if(ui.chat&&!target.closest('.chat,.assistant-launcher')&&action!=='dismiss-overlay'){closeAssistantChat(ui);render();return;}
+  if(action==='retry-login'){location.reload();return;}
+  if(action==='switch-login'){cloudWorkspace.switchLogin();render();return;}
   if(action==='navigate'){navigate(value);return;}
   if(action==='workbench'){navigate('today');return;}
   if(action==='sidebar'){
@@ -1148,7 +1154,7 @@ function cloudStatusNotice() {
  return cloudWorkspace?`<p class="notice" data-cloud-status role="status" ${message?'':'hidden'}>${esc(message)}</p>`:'';
 }
 window.addEventListener('workbench-cloud-status',()=>{
- if(app.querySelector('[data-cloud-restoring]')&&cloudWorkspace.getStatus()!=='正在恢复登录…'){render();return;}
+ if(cloudWorkspace.restorePaused()||app.querySelector('[data-cloud-restoring]')&&cloudWorkspace.getStatus()!=='正在恢复登录…'){render();return;}
  const notice=app.querySelector('[data-cloud-status]');
  if(!notice)return;
  notice.textContent=cloudWorkspace.getStatus();

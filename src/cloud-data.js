@@ -1,4 +1,4 @@
-import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.13.2";
+import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.13.3";
 
 const workspacePath = "/rest/v1/workbench_workspaces";
 
@@ -8,11 +8,21 @@ export function createCloudData(fetcher = globalThis.fetch) {
     if (token) headers.Authorization = `Bearer ${token}`;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     if (representation) headers.Prefer = "return=representation";
-    const response = await fetcher(new URL(path, supabaseUrl), {
-      method, headers, body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(timeout),
-    });
-    const data = response.status === 204 ? null : await response.json();
+    let response, data;
+    const signal = AbortSignal.timeout(timeout);
+    try {
+      response = await fetcher(new URL(path, supabaseUrl), {
+        method, headers, body: body === undefined ? undefined : JSON.stringify(body),
+        signal,
+      });
+      data = response.status === 204 ? null : await response.json();
+    } catch (cause) {
+      const timeoutError = signal.aborted || cause.name === "TimeoutError";
+      if (!timeoutError && !(cause instanceof TypeError) && !(response?.status >= 500)) throw cause;
+      const error = new Error(timeoutError ? "连接超时，请检查网络后重试。" : "暂时无法连接工作台，请稍后重试。", { cause });
+      error.transient = true;
+      throw error;
+    }
     if (!response.ok) {
       const error = new Error(data?.message || data?.msg || data?.error || "工作台服务暂时不可用。");
       error.status = response.status;
