@@ -1,5 +1,5 @@
 import { dayPlan, occurrence, overduePlanDays, plannedTaskPath, planning, removePlan, removeSlot, rewardBalances,
-  saveDefaultRewards, savePlan, saveRewardType, removeRewardType, selectableTasks, settlePlan, useReward } from "./planner.js?v=v1.13.5";
+  saveDefaultRewards, savePlan, saveRewardType, removeRewardType, selectableTasks, settlePlan, useReward } from "./planner.js?v=v1.13.6";
 
 export function runPlanningTool(api, name, input, today) {
   const day = input.date ?? today;

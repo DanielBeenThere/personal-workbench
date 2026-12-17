@@ -1,4 +1,4 @@
-import { addCalendarDays,createOutlookClient,dayBoundary,eventDate,eventDays,eventTime,outlookTimeZone } from "./outlook.js?v=v1.13.5";
+import { addCalendarDays,createOutlookClient,dayBoundary,eventDate,eventDays,eventTime,outlookTimeZone } from "./outlook.js?v=v1.13.6";
 
 export function configureOutlook({ cloudWorkspace, state, localDay, ui, render, notify, confirmation }) {
   const owner = () => state().session ? (cloudWorkspace ? cloudWorkspace.getAccountId() : state().account.email) : null;
@@ -157,15 +157,18 @@ export function configureOutlook({ cloudWorkspace, state, localDay, ui, render, 
       const { toolbar,button,esc,safeURL } = h;
       const session = context();
       const event = session?.detail;
-      const head = toolbar("日程详情","截止日期");
+      const head = toolbar("日程详情");
       if (session?.detailError) return head + `<div class="settings-stack"><p role="status">${esc(session.detailError)}</p>${button("重试","outlook-event","","data-id=\"" + esc(session.detailId) + "\"")}</div>`;
       if (!event) return head + '<p class="muted" role="status">正在读取 Outlook 日程…</p>';
       const link = safeURL(event.link);
       const calendar = session.connection?.calendar;
-      const lines = [["地点",event.location],["参与者",event.attendees?.join("、")],["说明",event.description],["日历",calendar]];
+      const clean = value => typeof value === "string" && /[^\s\u200B-\u200F\u2060]/u.test(value) ? value.trim() : "";
+      const people = (event.attendees ?? []).map(clean).filter(Boolean).join("、");
+      const lines = [["地点", clean(event.location)], ["参与者", people], ["说明", clean(event.description)],
+        ["日历", clean(calendar) === "默认日历" ? "" : clean(calendar)]].filter(([, value]) => value);
       return head + `<section class="settings-stack outlook-detail"><div class="outlook-hero"><small>Outlook 日历</small><h2>${esc(event.title)}</h2><p>${esc(eventDate(event))}</p><strong>${esc(eventTime(event))}</strong> ${event.allDay ? "" : `<small>${esc(outlookTimeZone())}</small>`}</div>
-       <dl>${lines.filter(([,value])=>value).map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>
-       ${link ? `<a class="button" href="${link}" target="_blank" rel="noopener noreferrer">在 Outlook 打开 ↗</a>` : ""}</section>`;
+       ${lines.length ? `<dl>${lines.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>` : ""}
+       ${link ? `<a class="button" href="${link}" target="_blank" rel="noopener noreferrer">在 Outlook 打开和编辑 ↗</a>` : ""}</section>`;
     },
     async action(action, id, enabled = false) {
       const session = context();

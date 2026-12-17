@@ -1,13 +1,13 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.13.5';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.13.5';
-import {configureOutlook} from './outlook-view.js?v=v1.13.5';
-import {searchWorkspace} from './workspace-search.js?v=v1.13.5';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.13.5';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.5';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.13.5';
-import {configurePlanner} from './planner-view.js?v=v1.13.5';
-import {plannedTaskPath} from './planner.js?v=v1.13.5';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.13.5';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.13.6';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.13.6';
+import {configureOutlook} from './outlook-view.js?v=v1.13.6';
+import {searchWorkspace} from './workspace-search.js?v=v1.13.6';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.13.6';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.6';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.13.6';
+import {configurePlanner} from './planner-view.js?v=v1.13.6';
+import {plannedTaskPath} from './planner.js?v=v1.13.6';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.13.6';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -578,7 +578,7 @@ function render(origin) {
   const settingsMode=Boolean(section&&section!=='outlook-event'&&section!=='groups');
   const background=ui.dialog?.completing?ui.dialog.parent:ui.dialog?.background;
   const unreadAssistant=hasUnreadDailyFocus(data)||dueReminders(data).some(item=>item.unread);
-  const showBack=!ui.dialog&&((section&&section!=='outlook-event')||ui.page==='done'||ui.page==='ideas'||
+  const showBack=!ui.dialog&&(section||ui.page==='done'||ui.page==='ideas'||
     (ui.page==='search'&&ui.idea)||(ui.page==='themes'&&(ui.mobileTree||ui.editingThemes))||(ui.page==='rewards'&&ui.rewardPage));
   const body=section==='groups'?`${toolbar('编辑分组','战略主题')}${groupList()}` : section==='outlook-event'?outlook.detail(helpers) : section ? settingsView(helpers) :
     ui.page==='themes'?themes() : ui.page==='search'?(ui.idea?ideaView(helpers):workspaceSearch(data)) :

@@ -1,4 +1,4 @@
-import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.13.5";
+import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.13.6";
 
 const workspacePath = "/rest/v1/workbench_workspaces";
 

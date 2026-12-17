@@ -1,6 +1,14 @@
 {
-  "version": "v1.13.5",
+  "version": "v1.13.6",
   "releases": [
+    {
+      "version": "v1.13.6",
+      "date": "2026-12-17",
+      "bump": "patch",
+      "changes": [
+        "Outlook 日程详情使用左下角返回键，隐藏空白信息，并更新「在 Outlook 打开和编辑」按钮。"
+      ]
+    },
     {
       "version": "v1.13.5",
       "date": "2026-12-17",
