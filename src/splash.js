@@ -6,16 +6,12 @@ const presets = {
   mobile: {name:'云上列车', url:presetUrl('splash-cool-mobile.jpg')},
   desktop: {name:'海风铁道', url:presetUrl('splash-cool-desktop.jpg')},
  },
- warm: {
-  mobile: {name:'金光破晓', url:presetUrl('splash-warm-mobile.jpg')},
-  desktop: {name:'金光破晓', url:presetUrl('splash-warm-desktop.jpg')},
- },
 };
 const labels = {mobile:'手机', desktop:'桌面'};
 const mottoLimit = 120;
 const maxImageLength = 320_000;
 const entered = new Set();
-const themeOf = settings => settings.appearance === 'warm' ? 'warm' : 'cool';
+const themeOf = () => 'cool';
 const sessionKey = owner => 'personal-workbench:splash-entered:' + owner;
 
 function savedPositions(positions) {
@@ -33,7 +29,7 @@ function savedPositions(positions) {
 }
 
 function wallpaperChoice(value) {
- if (value === 'cool' || value === 'warm') return value;
+ if (value === 'cool') return value;
  if (typeof value?.url === 'string' && value.url.length <= maxImageLength &&
      /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(value.url)) return {url:value.url};
  return 'auto';
@@ -65,7 +61,7 @@ export function markSplashEntered(owner) {
 
 function wallpaper(choice, theme, device) {
  if (typeof choice === 'object') return {...choice, name:'自选图片', tone:'custom'};
- const tone = choice === 'auto' ? theme : choice;
+ const tone = 'cool';
  return {...presets[tone][device], tone};
 }
 
@@ -109,7 +105,7 @@ function pickerView(h, theme) {
  const {ui,button,toolbar,esc} = h;
  const {device,choice,pending} = ui.splashPicker;
  const label = labels[device];
- const recommendations = [theme, theme === 'cool' ? 'warm' : 'cool'];
+ const recommendations = [theme];
  return toolbar('更换'+label+'壁纸','开屏画面')+`<div class="settings-stack splash-picker">
  <input id="splash-file" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" data-onchange="splash-file" hidden>
  ${button('从相册或文件选择','splash-choose-file','','aria-controls="splash-file"')}

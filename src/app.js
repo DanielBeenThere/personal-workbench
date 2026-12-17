@@ -1,13 +1,13 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.13.7';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.13.7';
-import {configureOutlook} from './outlook-view.js?v=v1.13.7';
-import {searchWorkspace} from './workspace-search.js?v=v1.13.7';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.13.7';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.7';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.13.7';
-import {configurePlanner} from './planner-view.js?v=v1.13.7';
-import {plannedTaskPath} from './planner.js?v=v1.13.7';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.13.7';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.13.8';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.13.8';
+import {configureOutlook} from './outlook-view.js?v=v1.13.8';
+import {searchWorkspace} from './workspace-search.js?v=v1.13.8';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.13.8';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.8';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.13.8';
+import {configurePlanner} from './planner-view.js?v=v1.13.8';
+import {plannedTaskPath} from './planner.js?v=v1.13.8';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.13.8';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -50,7 +50,7 @@ const option = (val,text,current,disabled=false) => `<option value="${esc(val)}"
 const select = (label,name,options,attrs='') => `<label class="field"><span>${label}</span><select name="${name}" ${attrs}>${options}</select></label>`;
 const taskSelect = (label,name,value,options) => `<div class="field dropdown"><label id="field-${name}" for="trigger-${name}">${label}</label><select name="${name}" hidden aria-hidden="true" tabindex="-1">${options}</select><button id="trigger-${name}" class="dropdown-trigger" type="button" data-action="open-options" aria-labelledby="field-${name}" aria-haspopup="listbox" aria-expanded="false"><span>${esc(value)}</span>${icon('chevron')}</button></div>`;
 const checkbox = (label,name,checked) => `<label class="check ${checked?'checked':''}"><input type="checkbox" name="${name}" ${checked?'checked':''}>${label}</label>`;
-const avatar = (name,size='') => `<img class="avatar ${size}" src="./assets/avatar-${/^(cool|warm)-(male|female)$/.test(name)?name:'cool-female'}.png" alt="" draggable="false">`;
+const avatar = (name,size='') => `<img class="avatar ${size}" src="./assets/avatar-${/^(cool|warm)-(male|female)$/.test(name)?name.replace(/^warm-/, 'cool-'):'cool-female'}.png" alt="" draggable="false">`;
 const prettyDate = value => {const date = new Date(value);return isNaN(date.valueOf()) ? '' : new Intl.DateTimeFormat('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false}).format(date).replace(/月|日/g, '/').replace('/ ', ' ');};
 const safeURL = value => {try {const url = new URL(value); return ['http:','https:'].includes(url.protocol) ? esc(url.href) : '';} catch {return '';}};
 const sidebarButton = (extra='',label='切换侧栏') => button(icon('menu'),'sidebar',`icon-button sidebar-toggle ${extra}`,`aria-label="${label}"`);
@@ -508,7 +508,7 @@ function render(origin) {
   syncAssistantSession(ui,data,render);
   archiveReminders(dueReminders(data));
   resumeCloudView(data);
-  const theme=data.session&&data.settings.appearance==='warm'?'warm':'cool';
+  const theme='cool';
   document.documentElement.dataset.theme=theme;
   const splashOwner=data.session?(cloudWorkspace?.getAccountId()||data.account.email):null;
   if(ui.splashOwner!==splashOwner){

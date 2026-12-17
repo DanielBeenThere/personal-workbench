@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.13.8","date":"2026-12-17","bump":"patch","changes":["工作台统一使用冷色调，暖色调按钮置灰。原暖色预设壁纸和助手头像切换为冷色版本，保留自选壁纸。"]},
   {"version":"v1.13.7","date":"2026-12-17","bump":"patch","changes":["隐藏 Outlook 日程详情中的「日历」字段。"]},
   {"version":"v1.13.6","date":"2026-12-17","bump":"patch","changes":["Outlook 日程详情使用左下角返回键，隐藏空白信息，并更新「在 Outlook 打开和编辑」按钮。"]},
   {"version":"v1.13.5","date":"2026-12-17","bump":"patch","changes":["修改密码后退出所有设备，重新登录需使用新密码。普通退出登录仍只影响当前设备。"]},

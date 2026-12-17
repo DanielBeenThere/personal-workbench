@@ -1,11 +1,11 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.13.7";
-import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.13.7";
+import { addCalendarDays } from "./date-utils.js?v=v1.13.8";
+import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.13.8";
 import {
   dayPlan, needsPlanOutcome, overduePlanDays, planEditChanged, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatDescription, repeatOptions, repeatUnits, selectableTasks,
   resolvedReward, rewardBalances, sameRecurrence, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.13.7";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.13.7";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.13.7";
+} from "./planner.js?v=v1.13.8";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.13.8";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.13.8";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });

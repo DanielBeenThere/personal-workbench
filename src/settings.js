@@ -1,17 +1,17 @@
-import {eventDate,eventTime} from './outlook.js?v=v1.13.7';
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.13.7';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.13.7';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.13.7';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.13.7';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.13.7';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.13.7';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.13.7';
-import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.7';
-import {assignmentLabel} from './agent-preview.js?v=v1.13.7';
-import {splashAction,splashSettingsView} from './splash.js?v=v1.13.7';
+import {eventDate,eventTime} from './outlook.js?v=v1.13.8';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.13.8';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.13.8';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.13.8';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.13.8';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.13.8';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.13.8';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.13.8';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.8';
+import {assignmentLabel} from './agent-preview.js?v=v1.13.8';
+import {splashAction,splashSettingsView} from './splash.js?v=v1.13.8';
 export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
 export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
-import {releaseLog,releases} from './releases.js?v=v1.13.7';
+import {releaseLog,releases} from './releases.js?v=v1.13.8';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -43,7 +43,7 @@ const model=createLocalModel(cloudWorkspace?.modelRequest,{
 });
 const modelConnection=settings=>model.connection||settings.model;
 
-const portraits=[['warm-female','暖色女助手'],['cool-female','冷色女助手'],['warm-male','暖色男助手'],['cool-male','冷色男助手']];
+const portraits=[['cool-female','冷色女助手'],['cool-male','冷色男助手']];
 const styles=[['direct','简洁直接'],['care','温暖关怀'],['fun','可爱有趣'],['custom','自定义']];
 const prompt=defaultAssistantStyle;
 const isReleaseBuild=Boolean(globalThis.document?.querySelector('meta[name="workbench-release"]'));
@@ -114,13 +114,13 @@ export function settingsView(h) {
  const {ui,state,toolbar,field,primary,button,area,select,option,avatar,esc,accountAvatar}=h;
  const {account,settings}=state();
  const connection=modelConnection(settings);
- const appearance=settings.appearance==='warm'?'warm':'cool';
+ const appearance='cool';
  if(agentIntegrationEnabled&&(ui.section==='agents'||ui.section.startsWith('agent-')))return agentPreviewView(h);
  if(ui.section==='external')return h.outlook.settings(h,toggle);
  if(['splash','splash-wallpaper','splash-position'].includes(ui.section))return splashSettingsView(h,settings);
  if(ui.section==='settings')return `${toolbar('设置','返回当前板块')}<div class="settings-stack">
   <section class="settings-card"><h2>账号</h2><div class="identity">${accountAvatar()}<strong>${esc(account.displayName||account.email||'Daniel')}</strong></div><div class="button-row">${button('修改昵称','setting-section','','data-value="nickname"')}${button('修改密码','setting-section','','data-value="password"')}${button('上传头像','setting-section','','data-value="avatar"')}</div></section>
-  <section class="settings-card"><h2 id="appearance-heading">外观</h2><div class="button-row" role="group" aria-labelledby="appearance-heading">${[['cool','冷色调'],['warm','暖色调']].map(([key,label])=>button(label,'appearance',appearance===key?'selected':'',`data-value="${key}" aria-pressed="${appearance===key}"`)).join('')}${button('开屏画面','setting-section','','data-value="splash"')}</div></section>
+  <section class="settings-card"><h2 id="appearance-heading">外观</h2><div class="button-row" role="group" aria-labelledby="appearance-heading">${[['cool','冷色调'],['warm','暖色调']].map(([key,label])=>button(label,'appearance',appearance===key?'selected':'',`data-value="${key}" aria-pressed="${appearance===key}" ${key==="warm"?"disabled":""}`)).join('')}${button('开屏画面','setting-section','','data-value="splash"')}</div></section>
   <section class="settings-card"><h2>小助手与模型</h2><p class="muted">DeepSeek · ${connection.status==='connected'?'已连接':'未连接'}</p><div class="button-row">${button('配置 API Key','setting-section','','data-value="model"')}${button('个性化小助手','setting-section','','data-value="personalization"')}</div></section>
   ${agentIntegrationEnabled?`<section class="settings-card"><header class="row-head settings-card-entry"><div><h2>Agent 接入</h2><p class="muted">查看和管理已连接的 Agent</p></div>${button('管理','setting-section','','data-value="agents" aria-label="管理 Agent"')}</header></section>`:''}
   <section class="settings-card"><header class="row-head settings-card-entry"><div><h2>连接外部应用</h2><p class="muted">Outlook日历等</p></div>${button('管理','setting-section','','data-value="external" aria-label="管理外部应用"')}</header></section>
@@ -536,13 +536,7 @@ export async function settingsAction(action,h,event) {
   case 'setting-section':ui.section=value;ui.avatarDraft='';ui.assistantDraft=null;ui.assistantDetails=null;
    if(value==='splash')Object.assign(ui,{splashDraft:null,splashPicker:null,splashPosition:null,splashDevice:'desktop'});
    render();if(['agents','agent-connect'].includes(value))void refreshAgentConnections(h);return;
-  case 'appearance':{
-   if(!['cool','warm'].includes(value)||state().settings.appearance===value)return;
-   api.store.update(data=>{data.settings.appearance=value;});
-   render();
-   document.querySelector('[data-action="appearance"][aria-pressed="true"]')?.focus({preventScroll:true});
-   return;
-  }
+  case 'appearance':return;
   case 'form:nickname':api.store.update(data=>{data.account.displayName=values.nickname.trim();});ui.section='settings';notify('昵称已保存');return;
   case 'form:password': {
     const form=event.target;
@@ -636,7 +630,7 @@ export async function settingsAction(action,h,event) {
   case 'thinking-toggle':api.store.update(data=>{data.settings.model.thinking=event.target.checked;});return;
   case 'assistant-style':syncAssistant(ui);ui.assistantDraft.style=value;render();return;
   case 'assistant-reset':syncAssistant(ui);ui.assistantDraft.customPrompt=prompt;render();return;
-  case 'assistant-avatars':syncAssistant(ui);ui.pickedAvatar=ui.assistantDraft.avatar;ui.section='assistant-avatars';render();return;
+  case 'assistant-avatars':syncAssistant(ui);ui.pickedAvatar=ui.assistantDraft.avatar?.replace(/^warm-/,'cool-');ui.section='assistant-avatars';render();return;
   case 'choose-portrait':ui.pickedAvatar=value;render();return;
   case 'confirm-portrait':ui.assistantDraft.avatar=ui.pickedAvatar;ui.section='personalization';render();return;
   case 'form:assistant':{
