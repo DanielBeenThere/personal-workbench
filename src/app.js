@@ -1,13 +1,13 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.13.8';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.13.8';
-import {configureOutlook} from './outlook-view.js?v=v1.13.8';
-import {searchWorkspace} from './workspace-search.js?v=v1.13.8';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.13.8';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.8';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.13.8';
-import {configurePlanner} from './planner-view.js?v=v1.13.8';
-import {plannedTaskPath} from './planner.js?v=v1.13.8';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.13.8';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.14.0';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.14.0';
+import {configureOutlook} from './outlook-view.js?v=v1.14.0';
+import {searchWorkspace} from './workspace-search.js?v=v1.14.0';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.14.0';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.14.0';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.14.0';
+import {configurePlanner} from './planner-view.js?v=v1.14.0';
+import {plannedTaskPath} from './planner.js?v=v1.14.0';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.14.0';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
@@ -59,7 +59,11 @@ const floatingBack = () => button('<span aria-hidden="true"></span>','back','flo
 const editConfirmation = action => `<footer class="edit-confirm">${button('确认',action,'primary full')}</footer>`;
 const empty = text=>`<p class="empty">${text}</p>`;
 const outlook=configureOutlook({cloudWorkspace,state,localDay,ui,render,notify,confirmation:(...args)=>confirmation(...args)});
-const helpers = {outlook,ui,state,api,esc,button,primary,field,area,select,option,checkbox,avatar,toolbar,empty,safeURL,makeId,prettyDate};
+function scheduleActions(id, isEvent=false){
+ const attrs='data-id="'+esc(id)+'"';
+ return '<span class="task-schedule-actions">'+button('编辑',isEvent?'outlook-event':'edit-task','text-button',attrs)+button('排期',isEvent?'plan-event-card':'plan-direct','text-button',attrs)+'</span>';
+}
+const helpers = {scheduleActions,outlook,ui,state,api,esc,button,primary,field,area,select,option,checkbox,avatar,toolbar,empty,safeURL,makeId,prettyDate};
 const planner=configurePlanner(helpers,{localDay,render,notify,complete:(item)=>complete(item),createTask:picker=>openTask(null,null,null,picker),app});
 
 function navBar() {
@@ -102,7 +106,7 @@ function taskItem(task,{card=false,kind='',pastDue=false,tree=false,deadlinePath
    ${details}
    ${!deadlinePath&&summary?`<p class="task-guidance-title">${esc(summary)}</p>`:''}
    </div>
-   ${button(isTheme?'查看主题':card?'查看任务':'编辑',isTheme?'edit-theme':'edit-task',task.priority?'soft':'',`data-id="${esc(task.id)}"`)}
+   ${!isTheme&&task.status!=='已完成'?scheduleActions(task.id):button(isTheme?'查看主题':'编辑',isTheme?'edit-theme':'edit-task',task.priority?'soft':'',`data-id="${esc(task.id)}"`)}
   </article>`;
   if(!expandable)return row;
   return `<div class="task-family ${tree?'tree-family':''}">${row}${expanded?`<div class="tree-children">

@@ -1,11 +1,12 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.13.8";
-import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.13.8";
+import {eventTime,eventDate} from "./outlook.js?v=v1.14.0";
+import { addCalendarDays } from "./date-utils.js?v=v1.14.0";
+import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.14.0";
 import {
   dayPlan, needsPlanOutcome, overduePlanDays, planEditChanged, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatDescription, repeatOptions, repeatUnits, selectableTasks,
   resolvedReward, rewardBalances, sameRecurrence, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.13.8";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.13.8";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.13.8";
+} from "./planner.js?v=v1.14.0";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.14.0";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.14.0";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
@@ -62,7 +63,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       <div class="plan-card-actions">${card.settledAt
         ? (needsPlanOutcome(plan,card) ? button("确认整项任务", "plan-outcome", "soft", attributes) : "")
         : button("排期", "plan-edit", "", attributes) +
-          button("编辑", "edit-task", "", `data-id="${esc(card.taskId)}"`) +
+          (card.event ? "" : button("编辑", "edit-task", "", `data-id="${esc(card.taskId)}"`)) +
           button("删除", "plan-delete", "", attributes) +
           (date <= today ? button("完成", "plan-complete", "primary", attributes) : "")}</div>
     </article>`;
@@ -182,7 +183,32 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
   const backTo = current => { ui.dialog = current.parent; render(); };
   const model = (title, content, variant = "") => ({ title, content, variant });
 
-  function taskPicker(data, d) {
+  function eventSource(e){
+    const taskId="outlook:"+e.id;
+    return {taskId,event:{id:taskId,title:e.title||"无标题日程",time:eventTime(e)}};
+  }
+  function alreadyPlanned(data,id,except){
+    return planning(data).series.some(s=>s.id!==except&&(s.taskId===id||Object.values(s.overrides||{}).some(o=>o.taskId===id)));
+  }
+  async function loadEvents(d){
+    d.failed=false;
+    try{d.events=await h.outlook.forPlan(d.parent.edit.date);}
+    catch{d.failed=true;}
+    const list=app.querySelector(".planner-picker");
+    if(ui.dialog===d&&list)list.innerHTML=taskPicker(state(),d);
+  }
+  function taskPicker(data,d){
+    const today=d.parent.edit.date===localDay();
+    const events=d.events?.map((e,i)=>{
+      const source=eventSource(e);
+      if(![e.title,e.location,source.event.time,"Outlook"].join(" ").toLowerCase().includes(d.query.trim().toLowerCase()))return "";
+      const taken=alreadyPlanned(data,source.taskId,d.parent.card?.seriesId);
+      return button("<span><strong>"+esc(source.event.title)+"</strong><small class='picker-due'>"+esc(source.event.time)+(taken?" · 已排期":"")+"</small></span>","plan-pick-event","picker-task schedule-event","data-id="+i+(taken?" disabled":""));
+    }).join("");
+    const hint=d.failed?button("读取失败，点击重试","plan-events-retry","text-button"):d.events===null?"尚未连接 Outlook":!d.events?"正在读取日程…":d.query?"没有匹配的日程":"当天没有日程";
+    return '<section class="picker-group"><h3>'+(today?"今日":"当日")+' Outlook 日程</h3>'+(events||'<small class="muted">'+hint+'</small>')+'</section>'+workspacePicker(data,d);
+  }
+  function workspacePicker(data, d) {
     const tokens = d.query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const matches = (...values) => {
       const haystack=values.join(" ").toLowerCase();
@@ -203,7 +229,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
         const children = sortTasksByDue(tasks.filter(task => task.parentId === parent.id));
         const choice = task => button(label(task),"plan-task-select",`picker-task${task.priority?' priority':''}`,
           `data-id="${esc(task.id)}"`);
-        if (!children.length) return matches(theme,parent.title,parent.description) ? choice(parent) : "";
+        if (!children.length) return matches(theme,parent.title,parent.description) ? button(label(parent),"plan-leaf-info","picker-task","disabled title=\"请从任务清单直接排期\"") : "";
         const visible=children.filter(task=>matches(theme,parent.title,parent.description,task.title,task.description));
         if (!visible.length) return "";
         const expanded=tokens.length>0 || d.expanded.has(parent.id);
@@ -225,13 +251,13 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     const endDate = d.endMode === "date" ? item.repeat.until : "";
     const sameRepeat = d.card && sameRecurrence(d.card.repeat,item.repeat) && d.card.repeat.until === endDate;
     const shiftsSeries = d.scope === "series" && sameRepeat && d.card.date !== item.date;
-    const taskName=sourceName(data,item.taskId);
-    const path=taskName?plannedTaskPath(data,item.taskId):[];
+    const taskName=item.event?.title||sourceName(data,item.taskId);
+    const path=item.event?["Outlook",item.event.time]:taskName?plannedTaskPath(data,item.taskId):[];
     return `<form class="editor planner-form" data-form="plan-edit">
       ${field("计划日期", "date", item.date, "date", `required min="${d.minDate}" data-plan-setting`)}
       ${d.scope ? `<p class="plan-form-date">${single ? "只针对本次任务" : "针对全系列任务"}</p>` : ""}
-      ${select("任务类型", "kind", kinds.map(([id, label]) => option(id, label, item.kind)).join(""), 'data-plan-setting')}
       <div class="field"><span>任务内容</span>${button(`<span class="plan-chosen-task">${taskName?`<strong>${esc(taskName)}</strong>${path.length?`<small>${path.map(esc).join(" › ")}</small>`:""}`:"从任务清单选择"}</span>${rewardIcon("right", 16)}`, "plan-task-picker", "plan-field-button"+(taskName?" soft":""))}</div>
+      ${select("任务类型", "kind", kinds.map(([id, label]) => option(id, label, item.kind)).join(""), 'data-plan-setting')}
       <div class="field"><span>奖励</span>${item.kind === "none" ? '<span class="plan-static-control">无奖励</span>' : button(
         `<span>${esc(rewardText(selected))}</span>${rewardIcon("right", 16)}`, "plan-reward-picker", "plan-field-button")}</div>
       ${single ? '<div class="field"><span>重复</span><span class="plan-static-control">不重复</span></div>'
@@ -300,15 +326,15 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       const children = data.tasks.filter(task => task.parentId === card.taskId && task.status !== "已完成");
       return model("整项任务也完成了吗？", `<p>${esc(card.title)}</p>
         ${!source ? '<p class="muted">原任务已移除，当天已获得的奖励仍保留。</p>' : ""}
-        ${children.length ? `<p class="muted">确认完成后，以下未完成的二级任务将升为同主题一级任务。</p><ul>${children.map(task => `<li>${esc(task.title)}</li>`).join("")}</ul>` : ""}
+        ${children.length ? `<p class="muted">还有 ${children.length} 项二级任务未完成，下一步可查看清单。</p>` : ""}
         <div class="plan-outcome-actions">${source
           ? button("是，标记为已完成", "plan-source-complete", "primary") + (source.status === "已完成" ? "" :
             button("否，遗留收尾工作", "plan-reschedule") + button("否，保留进行中", "plan-source-continue", "text-button"))
           : button("知道了", "plan-source-continue", "primary")}</div>`, "plan-confirm");
     }
     if (d.view === "reschedule") {
-      const first = addCalendarDays(localDay() > card.date ? localDay() : card.date, 1);
-      return model("安排收尾工作", `<div class="reschedule-dates" data-reschedule-dates>
+      const first = d.direct ? localDay() : addCalendarDays(localDay() > card.date ? localDay() : card.date, 1);
+      return model(d.direct?"排到哪一天？":"安排收尾工作", `<div class="reschedule-dates" data-reschedule-dates>
         ${scheduleDates(data, first, 0, d.limit || 7)}
         <button type="button" class="button" data-action="plan-reschedule-more">加载接下来 7 天</button></div>`);
     }
@@ -355,9 +381,9 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
     }).join("");
   }
 
-  function editDialog(date, card, kind = "large", slot = null, scopeDialog = null) {
+  function editDialog(date, card, kind = "small", slot = null, scopeDialog = null, source = {}) {
     const edit = card ? { ...card, originalDate:card.date, repeat:{ ...card.repeat } } : {
-      date, kind, slot, taskId:"", reward:{ mode:"default" }, repeat:{ frequency:"never", until:"" },
+      date, kind, slot, taskId:"", ...source, reward:{ mode:"default" }, repeat:{ frequency:"never", until:"" },
     };
     const today=localDay();
     dialog("edit", { card, edit, scope:scopeDialog?.selected, minDate:date < today ? date : today, endMode:edit.repeat.until ? "date" : "forever" },scopeDialog);
@@ -417,7 +443,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       return;
     }
     if (action === "plan-more") { ui.planDays = (ui.planDays || 7) + 7; render(); return; }
-    if (action === "plan-add") { editDialog(date,null,value || "large",id === undefined ? null : Number(id)); return; }
+    if (action === "plan-add") { editDialog(date,null,value || "small",id === undefined ? null : Number(id)); return; }
     if (action === "plan-slot-remove") { update(draft => removeSlot(draft,date,Number(id))); render(); return; }
     if (action === "plan-edit" && card) {
       if (card.repeat.frequency !== "never") dialog("scope",{card,operation:"edit"});
@@ -430,7 +456,28 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       return;
     }
     if (action === "plan-delete-confirm") { update(draft => removePlan(draft,d.card.seriesId,d.card.date)); stop(); return; }
-    if (action === "plan-task-picker") { dialog("pick-task",{query:"",expanded:new Set()},d); return; }
+    if(action==="plan-direct"){
+      if(!data.tasks.some(t=>t.id===id&&t.status!=='已完成'))return;
+      dialog("reschedule",{direct:id});return;
+    }
+    if(action==="plan-event-card"||action==="plan-event-detail"||(action==="plan-reschedule-date"&&d.direct)){
+      const event=action==="plan-event-card"?h.outlook.listedEvent(id):action==="plan-event-detail"?h.outlook.detailEvent():null;
+      if(!event&&action!=="plan-reschedule-date"){notify("日程已变化，请刷新后重试。");return;}
+      const chosen=event?eventDate(event).slice(0,10):value;
+      const source=event?eventSource(event):{taskId:d.direct,fromTaskList:true};
+      if(event&&alreadyPlanned(data,source.taskId)){notify("此日程已排期");return;}
+      Object.assign(ui,{section:"",page:"today",dialog:null,mobileTree:false});
+      prepareDay(chosen);
+      editDialog(chosen,null,"small",null,null,source);
+      locateDay(chosen,undefined,true);
+      return;
+    }
+    if(action==="plan-events-retry"){void loadEvents(d);return;}
+    if(action==="plan-pick-event"){
+      Object.assign(d.parent.edit,eventSource(d.events[id]));
+      backTo(d);return;
+    }
+    if (action === "plan-task-picker") { dialog("pick-task",{query:"",expanded:new Set()},d); void loadEvents(ui.dialog);return; }
     if (action === "plan-create-task") { createTask(d); return; }
     if (action === "plan-picker-toggle") {
       if(d.query.trim())return;
@@ -440,7 +487,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       list.querySelector(`[data-action="plan-picker-toggle"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
       return;
     }
-    if (action === "plan-task-select") { d.parent.edit.taskId = id; backTo(d); return; }
+    if (action === "plan-task-select") { if(!data.tasks.some(t=>t.id===id&&t.parentId))return;d.parent.edit.fromTaskList=false;d.parent.edit.event=null;d.parent.edit.taskId = id; backTo(d); return; }
     if (action === "plan-reward-picker") {
       const reward = d.edit.reward;
       const key = reward.mode === "quantity" ? reward.typeId : reward.mode;
@@ -460,12 +507,24 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       return;
     }
     if (action === "plan-outcome" && card && needsPlanOutcome(planning(data),card)) { dialog("outcome",{card}); return; }
-    if (action === "plan-source-complete") { saveOutcome(d,"finish",{ confirmChildren:true }); return; }
+    if (action === "plan-source-complete") {
+      const pending=()=>state().tasks.filter(t=>t.parentId===d.card.taskId&&t.status!=="已完成");
+      const review=()=>{
+        const affected=pending();
+        if(!affected.length){saveOutcome(d,"finish");return;}
+        const snapshot=JSON.stringify(affected.map(t=>[t.id,t.title]));
+        h.confirmation("确认完成一级任务？",d.card.title+" 下还有未完成的二级任务。",()=>{
+          if(snapshot!==JSON.stringify(pending().map(t=>[t.id,t.title]))){review();return;}
+          saveOutcome(d,"finish",{confirmChildren:true});
+        },d,affected,true);
+      };
+      review();return;
+    }
     if (action === "plan-source-continue") { saveOutcome(d,"continue"); return; }
     if (action === "plan-reschedule") { dialog("reschedule",{card:d.card},d); return; }
     if (action === "plan-reschedule-more") {
       const count = d.limit || 7;
-      const first = addCalendarDays(localDay() > d.card.date ? localDay() : d.card.date, 1);
+      const first = d.direct ? localDay() : addCalendarDays(localDay() > d.card.date ? localDay() : d.card.date, 1);
       target.insertAdjacentHTML("beforebegin",scheduleDates(data,first,count,7));
       d.limit = count + 7;
       watchDialog();
@@ -515,6 +574,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
   function savePlanEdit(d) {
     const moved = d.card && d.card.date !== d.edit.date;
     const seriesId = update(draft => savePlan(draft,{...d.edit,scope:d.scope}));
+    if(!d.card){ui.dialog=null;prepareDay(d.edit.date);render();locateDay(d.edit.date,seriesId);return;}
     if (moved) {
       ui.dialog=null;
       prepareDay(d.edit.date);

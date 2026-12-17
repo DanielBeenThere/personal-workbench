@@ -1,5 +1,5 @@
 import { dayPlan, occurrence, overduePlanDays, plannedTaskPath, planning, removePlan, removeSlot, rewardBalances,
-  saveDefaultRewards, savePlan, saveRewardType, removeRewardType, selectableTasks, settlePlan, useReward } from "./planner.js?v=v1.13.8";
+  saveDefaultRewards, savePlan, saveRewardType, removeRewardType, selectableTasks, settlePlan, useReward } from "./planner.js?v=v1.14.0";
 
 export function runPlanningTool(api, name, input, today) {
   const day = input.date ?? today;
@@ -47,7 +47,7 @@ export function runPlanningTool(api, name, input, today) {
         const date = targetDay();
         const prior = series && occurrence(state, series, originalDate ?? date);
         return { seriesId: savePlan(state, { date, seriesId, scope, originalDate, slot,
-          taskId: taskId ?? prior?.taskId, kind: kind ?? prior?.kind,
+          taskId: taskId ?? prior?.taskId, event: !taskId||taskId===prior?.taskId ? prior?.event : null, kind: kind ?? prior?.kind ?? "small",
           reward: reward ?? prior?.reward ?? { mode: "default" }, repeat: repeat ?? prior?.repeat,
         }) };
       }

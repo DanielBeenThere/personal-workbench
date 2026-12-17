@@ -1,4 +1,4 @@
-import { addCalendarDays,createOutlookClient,dayBoundary,eventDate,eventDays,eventTime,outlookTimeZone } from "./outlook.js?v=v1.13.8";
+import { addCalendarDays,createOutlookClient,dayBoundary,eventDate,eventDays,eventTime,outlookTimeZone } from "./outlook.js?v=v1.14.0";
 
 export function configureOutlook({ cloudWorkspace, state, localDay, ui, render, notify, confirmation }) {
   const owner = () => state().session ? (cloudWorkspace ? cloudWorkspace.getAccountId() : state().account.email) : null;
@@ -125,6 +125,16 @@ export function configureOutlook({ cloudWorkspace, state, localDay, ui, render, 
          button(connected ? "重新授权" : preview ? "连接示例日历" : "连接 Outlook","outlook-connect",connected ? "" : "primary",!connection ? "disabled" : "")}
        ${connected ? button("断开连接","outlook-disconnect","danger") : ""}</div></section></div>`;
     },
+    detailEvent(){return context()?.detail;},
+    async forPlan(date){
+      const session=context();
+      if(!session)return [];
+      await status(session,true);
+      if(session.statusError)throw Error(session.statusError);
+      if(!session.connection?.connected)return null;
+      const result=await request("list",{start:dayBoundary(date),end:dayBoundary(addCalendarDays(date,1))});
+      return session===context()?result.events.filter(e=>!e.isCancelled).sort((a,b)=>a.start.localeCompare(b.start)):[];
+    },
     dates() {
       const session = context();
       const grouped = new Map();
@@ -147,11 +157,11 @@ export function configureOutlook({ cloudWorkspace, state, localDay, ui, render, 
       if (session.loading || !session.loaded) return '<p class="muted" role="status">正在读取 Outlook 日程…</p>';
       return `<div class="outlook-more" ${session.events.size && session.pageHasEvents ? "data-outlook-tail" : ""}>${button("查看更多 Outlook 日程","outlook-more")}</div>`;
     },
-    eventCard(h, event) {
-      const {button,esc} = h;
-      return `<article class="outlook-card"><div class="outlook-copy"><small>${esc(eventTime(event))}<span>Outlook</span></small><strong>${esc(event.title)}</strong>
-        ${event.location ? `<span>${esc(event.location)}</span>` : ""}</div>
-        <div class="outlook-card-actions">${button("查看任务", "outlook-event", "", `data-id="${esc(event.id)}"`)}</div></article>`;
+    listedEvent(id){return context()?.events.get(id);},
+    eventCard({esc,scheduleActions},event) {
+      return `<article class="outlook-card"><small class="outlook-card-meta"><span>${esc(eventTime(event))}</span><span>Outlook</span></small>
+        <div class="outlook-copy"><strong>${esc(event.title)}</strong>${event.location ? `<span>${esc(event.location)}</span>` : ""}</div>
+        ${scheduleActions(event.id,true)}</article>`;
     },
     detail(h) {
       const { toolbar,button,esc,safeURL } = h;
@@ -163,10 +173,10 @@ export function configureOutlook({ cloudWorkspace, state, localDay, ui, render, 
       const link = safeURL(event.link);
       const clean = value => typeof value === "string" && /[^\s\u200B-\u200F\u2060]/u.test(value) ? value.trim() : "";
       const people = (event.attendees ?? []).map(clean).filter(Boolean).join("、");
-      const lines = [["地点", clean(event.location)], ["参与者", people], ["说明", clean(event.description)]].filter(([, value]) => value);
+      const lines = [["地点", clean(event.location)], ["组织者",clean(event.organizer)],["参与人", people],["日历来源",clean(event.calendar)||clean(session.connection?.calendar)], ["会议说明", clean(event.description)]].filter(([, value]) => value);
       return head + `<section class="settings-stack outlook-detail"><div class="outlook-hero"><small>Outlook 日历</small><h2>${esc(event.title)}</h2><p>${esc(eventDate(event))}</p><strong>${esc(eventTime(event))}</strong> ${event.allDay ? "" : `<small>${esc(outlookTimeZone())}</small>`}</div>
        ${lines.length ? `<dl>${lines.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>` : ""}
-       ${link ? `<a class="button" href="${link}" target="_blank" rel="noopener noreferrer">在 Outlook 打开和编辑 ↗</a>` : ""}</section>`;
+       ${link ? `<a class="button" href="${link}" target="_blank" rel="noopener noreferrer">在 Outlook 打开和编辑 ↗</a>` : ""}${button("排期","plan-event-detail","schedule-event")}</section>`;
     },
     async action(action, id, enabled = false) {
       const session = context();

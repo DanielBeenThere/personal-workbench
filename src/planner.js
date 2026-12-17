@@ -1,4 +1,4 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.13.8";
+import { addCalendarDays } from "./date-utils.js?v=v1.14.0";
 
 export const planKinds = { large: "大任务", medium: "中任务", small: "小任务", none: "无奖励任务" };
 const kindOrder = Object.keys(planKinds);
@@ -152,11 +152,11 @@ export function occurrence(state, series, date) {
   if (date < series.date || series.skips.includes(date) ||
     !repeatDates(date, series.repeatAnchor || series.date, series.repeat)) return null;
   const config = series.overrides[date] || series;
-  const task = find(state.tasks, config.taskId);
+  const task = config.event || find(state.tasks, config.taskId);
   if (!task || task.status === completed) return null;
   return {
     seriesId: series.id, date, taskId: task.id, title: task.title, kind: config.kind,
-    path: plannedTaskPath(state, task.id),
+    ...(config.event ? {event:config.event,path:["Outlook",task.time]} : {path:plannedTaskPath(state,task.id)}),
     reward: config.reward, repeat: series.repeat, slot: date === series.date ? series.slot : null,
   };
 }
@@ -202,11 +202,11 @@ export function overduePlanDays(state, today) {
   const dates = new Set();
   for (const series of planning(state).series) {
     if (series.date >= today) continue;
-    if (available.has(series.taskId)) {
+    if (series.event || available.has(series.taskId)) {
       for (const date of datesBefore(series, today)) dates.add(date);
     } else {
       for (const [date, override] of Object.entries(series.overrides)) {
-        if (date < today && available.has(override.taskId)) dates.add(date);
+        if (date < today && (override.event || available.has(override.taskId))) dates.add(date);
       }
     }
   }
@@ -269,7 +269,12 @@ export function savePlan(state, input) {
   const originalDate = previous && checkedDate(input.originalDate ?? date);
   const prior = previous && occurrence(state, previous, originalDate);
   if (input.seriesId && (!prior || prior.settledAt)) throw new Error("这项计划已经变化，请重新打开。");
-  if (!find(selectableTasks(state), input.taskId) && input.taskId !== prior?.taskId) {
+  const event=input.event;
+  if(event){
+    if(!event.id?.startsWith("outlook:")||event.id!==input.taskId||!event.title||!event.time)throw new Error("请重新选择日程。");
+    if(plan.series.some(s=>s.id!==previous?.id&&s.taskId===event.id))throw new Error("此日程已排期。");
+  }else if(!find(selectableTasks(state),input.taskId)&&
+    !((input.fromTaskList||input.taskId===prior?.taskId)&&state.tasks.some(t=>t.id===input.taskId&&t.status!==completed))){
     throw new Error("请选择可以安排的任务。有二级任务的一级任务请安排其二级任务。");
   }
   if (!Object.hasOwn(planKinds, input.kind)) throw new Error("请选择任务类型。");
@@ -290,7 +295,7 @@ export function savePlan(state, input) {
   if (until && until < date && input.scope !== "single" && !movingOnce) throw new Error("重复结束日期不能早于安排日期。");
   const repeat = movingOnce ? { frequency: "never", until: "" } : { ...recurrence, until };
   const config = {
-    taskId: input.taskId, kind: input.kind,
+    taskId: input.taskId, kind: input.kind, event:event?{id:event.id,title:event.title,time:event.time}:null,
     reward: input.kind === "none" ? { ...none } : normalizeReward(plan, input.reward),
   };
   if (previous && !planEditChanged(prior,{...config,date,repeat:{...recurrence,until}})) return previous.id;
@@ -382,7 +387,7 @@ export function settlePlan(state, seriesId, date, today, now = new Date().toISOS
   }
   const earned = resolvedReward(plan, card.kind, card.reward);
   const record = { ...card, repeat: { ...card.repeat }, settledAt: now, earned,
-    outcome: hasFutureRepeat(plan, series, date, card.taskId) ? "repeat" : "pending" };
+    outcome: card.event ? "event" : hasFutureRepeat(plan, series, date, card.taskId) ? "repeat" : "pending" };
   plan.settled[key] = record;
   if (earned.mode !== "none") plan.ledger.push({
     id: `earn:${key}`, action: "earn", date: today, at: now, reward: earned, taskTitle: card.title,

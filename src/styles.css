@@ -574,9 +574,11 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .deadline-entries,.outlook-copy,.outlook-tag{display:grid;gap:5px}
 .deadline-entries{gap:8px}
 .outlook-card,.outlook-hero,.outlook-receipt{background:var(--outlook-bg);border:1px solid var(--outlook-line);color:var(--outlook-ink);border-radius:12px;overflow-wrap:anywhere}
-.outlook-card{width:100%;min-height:64px;padding:12px 14px;border-inline-start:3px solid var(--outlook-edge)}
-.outlook-copy{min-width:0}.outlook-copy>strong{font-size:16px}.outlook-copy>small{display:flex;justify-content:space-between;gap:8px;font-weight:700}
-.outlook-card-actions{display:flex;justify-content:flex-end;margin-top:8px}
+.outlook-card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;width:100%;padding:12px 14px 0;border-inline-start:3px solid var(--outlook-edge)}
+.outlook-card-meta{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.outlook-copy{min-width:0;padding-block:6px}.outlook-copy>strong{font-size:16px}
+.outlook-card .task-schedule-actions .button:first-child:after{background:var(--outlook-line)}
+.deadline-entries .today-card:has(.task-schedule-actions){flex-direction:row;align-items:center}
 .outlook-connected{color:var(--outlook-ink);font-weight:700}
 .outlook-hero{padding:16px}.outlook-hero h2{color:var(--ink);margin:6px 0 12px}.outlook-hero p{margin-bottom:5px}
 .outlook-detail,.outlook-connection{overflow-wrap:anywhere}
@@ -802,3 +804,12 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
  .wallet-art{right:10px}.wallet-card p strong{font-size:42px}
 }
 @media(min-width:1024px){.daily-planner,.plan-deadlines,.reward-content{padding:12px 0 30px}.reward-picker-sheet{place-items:center}}
+
+.task-schedule-actions{display:flex;flex:none;align-items:center}
+.task-schedule-actions .button{font-size:14px;font-weight:400;min-width:44px;min-height:44px;padding:0;color:var(--accent)}
+.task-schedule-actions .button:last-child{font-weight:700}
+.task-schedule-actions .button:first-child{position:relative}
+.task-schedule-actions .button:first-child:after{content:"";position:absolute;right:0;height:14px;width:1px;background:var(--line)}
+.button.schedule-event{background:var(--outlook-bg);border:1px solid var(--outlook-line)}
+.outlook-detail dl>div{display:grid;grid-template-columns:84px 1fr;align-items:center;padding:15px 0}
+.outlook-detail dd{margin:0}.outlook-detail{gap:14px}.outlook-detail .button{height:46px;width:100%}

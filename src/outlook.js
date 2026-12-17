@@ -1,5 +1,5 @@
-import { addCalendarDays } from "./date-utils.js?v=v1.13.8";
-export { addCalendarDays } from "./date-utils.js?v=v1.13.8";
+import { addCalendarDays } from "./date-utils.js?v=v1.14.0";
+export { addCalendarDays } from "./date-utils.js?v=v1.14.0";
 
 export const outlookTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export const dayBoundary = day => new Date(day + "T00:00:00").toISOString();
@@ -29,7 +29,7 @@ export function createOutlookClient({ remote, owner, today, storage = globalThis
     const at = time => new Date(day + "T" + time).toISOString();
     const events = [
       { id: "preview-all-day", title: "资料整理日", start: day + "T00:00:00Z", end: addCalendarDays(day, 1) + "T00:00:00Z", allDay: true },
-      { id: "preview-design", title: "与设计团队对齐", start: at("14:00"), end: at("15:00"), location: "线上会议", attendees: ["Daniel", "林晓"], description: "确认本周设计范围和下一轮交付时间。" },
+      { id: "preview-design", organizer:"林晓", link:"https://outlook.live.com/calendar/", title: "与设计团队对齐", start: at("14:00"), end: at("15:00"), location: "线上会议", attendees: ["Daniel", "林晓"], description: "确认本周设计范围和下一轮交付时间。" },
       { id: "preview-next-page", title: "月度交流", start: dayBoundary(addCalendarDays(day, 32)), end: new Date(Date.parse(dayBoundary(addCalendarDays(day, 32))) + 3600000).toISOString() },
     ];
     return { connected: true, account: account === "demo@example.com" ? "daniel@example.com" : account, calendar: "示例日历", events };

@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.14.0","date":"2026-12-17","bump":"minor","changes":["任务清单和截止日期支持直接编辑、排期。可从清单安排带子任务的一级任务，完成前提示未完成的子任务。","每日计划可选择当天的 Outlook 日程，也可从日程卡片或详情直接排期，自动带入日期和内容。","添加任务时先选内容，再选类型。普通入口默认小任务，指定任务位沿用对应类型。"]},
   {"version":"v1.13.8","date":"2026-12-17","bump":"patch","changes":["工作台统一使用冷色调，暖色调按钮置灰。原暖色预设壁纸和助手头像切换为冷色版本，保留自选壁纸。"]},
   {"version":"v1.13.7","date":"2026-12-17","bump":"patch","changes":["隐藏 Outlook 日程详情中的「日历」字段。"]},
   {"version":"v1.13.6","date":"2026-12-17","bump":"patch","changes":["Outlook 日程详情使用左下角返回键，隐藏空白信息，并更新「在 Outlook 打开和编辑」按钮。"]},
