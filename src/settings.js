@@ -1,17 +1,17 @@
-import {eventDate,eventTime} from './outlook.js?v=v1.13.4';
-import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.13.4';
-import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.13.4';
-import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.13.4';
-import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.13.4';
-import {runWorkspaceTool} from './workspace-tools.js?v=v1.13.4';
-import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.13.4';
-import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.13.4';
-import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.4';
-import {assignmentLabel} from './agent-preview.js?v=v1.13.4';
-import {splashAction,splashSettingsView} from './splash.js?v=v1.13.4';
+import {eventDate,eventTime} from './outlook.js?v=v1.13.5';
+import {api,cloudWorkspace,dailyFocusGuidance,dailyFocusSlot,dailyFocusCandidates,applyDailyFocus} from './domain.js?v=v1.13.5';
+import {createDemoAuth,demoCredentials} from './integrations.js?v=v1.13.5';
+import {createLocalModel,defaultAssistantStyle} from './local-model.js?v=v1.13.5';
+import {protectLocalModelKey,revealLocalModelKey} from './local-model-credentials.js?v=v1.13.5';
+import {runWorkspaceTool} from './workspace-tools.js?v=v1.13.5';
+import {memoryMarkdown,replaceAssistantMemory} from './assistant-memory.js?v=v1.13.5';
+import {assistantSchedule,defaultScheduleText,dueReminders,markRemindersRead,parseAssistantSchedule} from './task-reminders.js?v=v1.13.5';
+import {agentPreviewAction,agentPreviewView,refreshAgentConnections} from './agent-preview-view.js?v=v1.13.5';
+import {assignmentLabel} from './agent-preview.js?v=v1.13.5';
+import {splashAction,splashSettingsView} from './splash.js?v=v1.13.5';
 export const agentPreviewEnabled=!cloudWorkspace&&['127.0.0.1','localhost'].includes(globalThis.location?.hostname);
 export const agentIntegrationEnabled=Boolean(cloudWorkspace)||agentPreviewEnabled;
-import {releaseLog,releases} from './releases.js?v=v1.13.4';
+import {releaseLog,releases} from './releases.js?v=v1.13.5';
 const auth=cloudWorkspace?.auth||createDemoAuth(api);
 const model=createLocalModel(cloudWorkspace?.modelRequest,{
  ...(cloudWorkspace&&{serviceName:'云端模型服务'}),
@@ -131,7 +131,7 @@ export function settingsView(h) {
  if(ui.section==='release-history')return `${toolbar('更新日志','设置')}<section class="settings-stack release-history" aria-label="更新日志">${logEntries.slice(0,ui.releaseLogCount).map(entry=>releaseCard(entry,esc)).join('')}
   ${ui.releaseLogCount<logEntries.length?button('加载更早版本','release-history-more','soft'):''}</section>`;
  if(ui.section==='nickname')return `${toolbar('修改昵称','设置')}<form class="editor settings-form" data-form="nickname">${field('昵称','nickname',account.displayName,'text','required')}${primary('保存昵称')}</form>`;
- if(ui.section==='password')return `${toolbar('修改密码','设置')}<form class="editor settings-form" data-form="password">${field('旧密码','oldPassword','','password','required autocomplete="current-password"')}${field('新密码','newPassword','','password','required minlength="6" autocomplete="new-password"')}${field('确认新密码','checkPassword','','password','required autocomplete="new-password"')}<p class="notice" data-password-error role="alert" hidden></p>${primary('确认修改')}</form>`;
+ if(ui.section==='password')return `${toolbar('修改密码','设置')}<form class="editor settings-form" data-form="password">${field('旧密码','oldPassword','','password','required autocomplete="current-password"')}${field('新密码','newPassword','','password','required minlength="6" autocomplete="new-password"')}${field('确认新密码','checkPassword','','password','required autocomplete="new-password"')}<p class="muted">修改成功后，所有设备都需要重新登录。</p><p class="notice" data-password-error role="alert" hidden></p>${primary('确认修改')}</form>`;
  if(ui.section==='avatar')return `${toolbar('上传头像','设置')}<form class="editor settings-form" data-form="avatar"><span>当前头像</span><div class="avatar-preview">${ui.avatarDraft?`<img class="avatar" src="${esc(ui.avatarDraft)}" alt="头像预览">`:accountAvatar()}</div><input name="image" type="file" accept="image/*" data-onchange="avatar-file" required>${primary('确认上传')}</form>`;
  if(ui.section==='model'){
   const model=connection;
@@ -554,10 +554,13 @@ export async function settingsAction(action,h,event) {
     try{
      if(values.newPassword!==values.checkPassword)throw new Error('两次输入的新密码不一致。');
      if(values.oldPassword===values.newPassword)throw new Error('新密码不能与旧密码相同。');
-     await auth.changePassword({currentPassword:values.oldPassword,newPassword:values.newPassword});
+     const result=await auth.changePassword({currentPassword:values.oldPassword,newPassword:values.newPassword});
      form.reset();
-     if(form.isConnected&&ui.section==='password')ui.section='settings';
-     notify('密码已修改');
+     if(!cloudWorkspace)await auth.logout();
+     if(state().session)return;
+     Object.assign(ui,{section:'',dialog:null,sidebar:false,authMode:'login',authChallenge:false,
+      authMessage:result?.allSignedOut===false?'密码已修改，本机已退出，其他设备退出状态未能确认。请用新密码登录。':'密码已修改，请使用新密码重新登录。'});
+     render();
     }catch(error){
      errorText.textContent=error.message;
      errorText.hidden=false;

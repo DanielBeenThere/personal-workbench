@@ -1,6 +1,6 @@
-import { agentPermissions, connectPreviewAgent, previewConnections, previewOperationPage, runPreviewAgent, updatePreviewConnection } from "./agent-preview.js?v=v1.13.4";
-import { cloudWorkspace } from "./domain.js?v=v1.13.4";
-import { supabaseUrl } from "./cloud-config.js?v=v1.13.4";
+import { agentPermissions, connectPreviewAgent, previewConnections, previewOperationPage, runPreviewAgent, updatePreviewConnection } from "./agent-preview.js?v=v1.13.5";
+import { cloudWorkspace } from "./domain.js?v=v1.13.5";
+import { supabaseUrl } from "./cloud-config.js?v=v1.13.5";
 
 const clientName = new URLSearchParams(globalThis.location?.search).get("testAgent");
 const authorizationId = new URLSearchParams(globalThis.location?.search).get("authorization_id");

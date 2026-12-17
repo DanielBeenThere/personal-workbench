@@ -1,4 +1,4 @@
-import { createCloudData } from "./cloud-data.js?v=v1.13.4";
+import { createCloudData } from "./cloud-data.js?v=v1.13.5";
 
 export const cloudMode = Boolean(globalThis.document?.querySelector('meta[name="workbench-cloud"]')) ||
   new URLSearchParams(globalThis.location?.search).get("cloud") === "1";
@@ -124,10 +124,24 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
     notify();
   }
 
+  async function checkSession(access) {
+    if (!data.sessionActive) return;
+    const previous=session;
+    let active;
+    try { active=await data.sessionActive(access); }
+    catch(error){ if(error.status!==401)throw error; active=false; }
+    if(previous?.access_token!==session?.access_token)throw new Error("登录状态已变化。");
+    if(active!==true){
+      endSession("登录已失效，请重新登录。");
+      throw new Error("登录已失效，请重新登录。");
+    }
+  }
+
   async function activate(next) {
     session = next;
     const user = next.user;
     const accessToken = await token();
+    await checkSession(accessToken);
     let row = await data.load(user.id, accessToken);
     if (!row) {
       try {
@@ -184,13 +198,16 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
   }
 
   async function refreshWorkspace() {
-    if (!identity || reading || writing || conflict) return;
-    if (hasChanges()) { await flush(); return; }
+    if (!identity || reading) return;
     reading = true;
     const user = identity;
     const revisionBefore = state.revision;
     try {
-      const row = await data.load(user.id, await token(), remoteRevision);
+      const access=await token();
+      await checkSession(access);
+      if(identity!==user||writing||conflict)return;
+      if(hasChanges()){await flush();return;}
+      const row = await data.load(user.id, access, remoteRevision);
       if (identity === user && revisionBefore === state.revision && row?.revision > remoteRevision) apply(row, user);
       if (identity === user && !hasChanges()) setStatus("");
     } catch {
@@ -355,6 +372,8 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
         const user = identity;
         if (!user) throw new Error("请先登录工作台。");
         try {
+          await flush();
+          if(hasChanges()||writing||conflict)throw new Error("请等待工作台同步完成后再修改密码。");
           // Older projects may ignore current_password unless the Auth setting is enabled.
           const verification = await data.signIn(user.email, currentPassword);
           await data.signOut(verification.access_token).catch(() => {});
@@ -363,6 +382,14 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
             throw new Error("登录账号已变化，请重试。");
           }
           await data.changePassword(accessToken, currentPassword, newPassword);
+          try {
+            await data.signOutEverywhere(accessToken);
+            return {allSignedOut:true};
+          } catch {
+            return {allSignedOut:false};
+          } finally {
+            if(identity===user)endSession();
+          }
         } catch (error) {
           const messages = {
             invalid_credentials: "旧密码不正确。",
