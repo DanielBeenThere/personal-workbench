@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.14.3","date":"2026-12-17","bump":"patch","changes":["修复今日重点完成二级任务时误报还有未完成子任务的问题。仅在确有未完成子任务时追加确认。"]},
   {"version":"v1.14.2","date":"2026-12-17","bump":"patch","changes":["截止日期中的 Outlook 日程标题与任务标题字号统一。任务清单和截止日期中的重点任务统一星标与标题间距，并拉开展开箭头与星标的距离。"]},
   {"version":"v1.14.1","date":"2026-12-17","bump":"patch","changes":["移除 Outlook 日程详情底部的排期按钮，保留截止日期列表中的排期入口。"]},
   {"version":"v1.14.0","date":"2026-12-17","bump":"minor","changes":["任务清单和截止日期支持直接编辑、排期。可从清单安排带子任务的一级任务，完成前提示未完成的子任务。","每日计划可选择当天的 Outlook 日程，也可从日程卡片或详情直接排期，自动带入日期和内容。","添加任务时先选内容，再选类型。普通入口默认小任务，指定任务位沿用对应类型。"]},

@@ -1,8 +1,8 @@
-import { makeDemoContent } from "./demo-content.js?v=v1.14.2";
-import { parseLegacyBoard } from "./legacy-board.js?v=v1.14.2";
-import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.14.2";
-import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.14.2";
-import { finishPlan, validatePlanningBackup } from "./planner.js?v=v1.14.2";
+import { makeDemoContent } from "./demo-content.js?v=v1.14.3";
+import { parseLegacyBoard } from "./legacy-board.js?v=v1.14.3";
+import { createRemoteAdapters } from "../domain/remote-adapters.mjs?v=v1.14.3";
+import { cloudMode, createCloudWorkspace } from "./cloud-workspace.js?v=v1.14.3";
+import { finishPlan, validatePlanningBackup } from "./planner.js?v=v1.14.3";
 
 export const statuses = ["未开始", "进行中", "等待中", "逾期", "已完成"];
 export const workloadUnits = ["小时", "天", "周", "月"];
@@ -477,7 +477,9 @@ export function createApi({ storage = globalThis.localStorage, key = storageKey,
     finishPlannedTask(seriesId, date, outcome, extras) {
       return store.update(state => finishPlan(state, seriesId, date, outcome, (task, status, confirm) => {
         const draftStore = { get: () => state, update: edit => edit(state) };
-        const result = saveTask(draftStore, { ...task, status }, { confirm });
+        // Choosing finish already confirms this task. Only promoting unfinished children needs separate consent.
+        const pendingChildren = state.tasks.some(child => child.parentId === task.id && child.status !== done);
+        const result = saveTask(draftStore, { ...task, status }, { confirm: !pendingChildren || confirm === true });
         if (!result.ok) throw new Error("原任务还有未完成的二级任务，请确认后再完成。");
       }, extras));
     },
