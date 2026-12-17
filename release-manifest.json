@@ -1,6 +1,14 @@
 {
-  "version": "v1.14.0",
+  "version": "v1.14.1",
   "releases": [
+    {
+      "version": "v1.14.1",
+      "date": "2026-12-17",
+      "bump": "patch",
+      "changes": [
+        "移除 Outlook 日程详情底部的排期按钮，保留截止日期列表中的排期入口。"
+      ]
+    },
     {
       "version": "v1.14.0",
       "date": "2026-12-17",

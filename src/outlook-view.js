@@ -1,4 +1,4 @@
-import { addCalendarDays,createOutlookClient,dayBoundary,eventDate,eventDays,eventTime,outlookTimeZone } from "./outlook.js?v=v1.14.0";
+import { addCalendarDays,createOutlookClient,dayBoundary,eventDate,eventDays,eventTime,outlookTimeZone } from "./outlook.js?v=v1.14.1";
 
 export function configureOutlook({ cloudWorkspace, state, localDay, ui, render, notify, confirmation }) {
   const owner = () => state().session ? (cloudWorkspace ? cloudWorkspace.getAccountId() : state().account.email) : null;
@@ -176,7 +176,7 @@ export function configureOutlook({ cloudWorkspace, state, localDay, ui, render, 
       const lines = [["地点", clean(event.location)], ["组织者",clean(event.organizer)],["参与人", people],["日历来源",clean(event.calendar)||clean(session.connection?.calendar)], ["会议说明", clean(event.description)]].filter(([, value]) => value);
       return head + `<section class="settings-stack outlook-detail"><div class="outlook-hero"><small>Outlook 日历</small><h2>${esc(event.title)}</h2><p>${esc(eventDate(event))}</p><strong>${esc(eventTime(event))}</strong> ${event.allDay ? "" : `<small>${esc(outlookTimeZone())}</small>`}</div>
        ${lines.length ? `<dl>${lines.map(([label,value])=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>` : ""}
-       ${link ? `<a class="button" href="${link}" target="_blank" rel="noopener noreferrer">在 Outlook 打开和编辑 ↗</a>` : ""}${button("排期","plan-event-detail","schedule-event")}</section>`;
+       ${link ? `<a class="button" href="${link}" target="_blank" rel="noopener noreferrer">在 Outlook 打开和编辑 ↗</a>` : ""}</section>`;
     },
     async action(action, id, enabled = false) {
       const session = context();
