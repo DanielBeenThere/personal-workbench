@@ -1,4 +1,4 @@
-import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.13.3";
+import { publishableKey, supabaseUrl } from "./cloud-config.js?v=v1.13.4";
 
 const workspacePath = "/rest/v1/workbench_workspaces";
 
@@ -31,7 +31,7 @@ export function createCloudData(fetcher = globalThis.fetch) {
     }
     return data;
   }
-  const workspaceQuery = (userId) => `${workspacePath}?user_id=eq.${encodeURIComponent(userId)}&select=revision,snapshot,last_write_id`;
+  const workspaceQuery = (userId, receiptOnly = false) => `${workspacePath}?user_id=eq.${encodeURIComponent(userId)}&select=${receiptOnly ? "revision,last_write_id" : "revision,snapshot,last_write_id"}`;
   async function authToken(grantType, body) {
     const session = await request(`/auth/v1/token?grant_type=${grantType}`, { method: "POST", body });
     session.expires_at ??= Math.floor(Date.now() / 1000) + session.expires_in;
@@ -79,8 +79,8 @@ export function createCloudData(fetcher = globalThis.fetch) {
     signOut(token) {
       return request("/auth/v1/logout?scope=local", { method: "POST", token });
     },
-    async load(userId, token) {
-      const [row] = await request(workspaceQuery(userId), { token });
+    async load(userId, token, afterRevision) {
+      const [row] = await request(workspaceQuery(userId) + (Number.isInteger(afterRevision) ? "&revision=gt." + afterRevision : ""), { token });
       return row ?? null;
     },
     async create(userId, snapshot, token) {
@@ -89,9 +89,10 @@ export function createCloudData(fetcher = globalThis.fetch) {
       });
       return row;
     },
-    async save(userId, revision, snapshot, writeId, token) {
-      const [row] = await request(`${workspaceQuery(userId)}&revision=eq.${revision}`, {
-        method: "PATCH", token, representation: true,
+    async save(userId, revision, snapshot, writeId, token, receiptOnly = false) {
+      const query = workspaceQuery(userId, receiptOnly);
+      const [row] = await request(`${query}&revision=eq.${revision}`, {
+        method: "PATCH", token, representation: true, timeout: 30000,
         body: { revision: revision + 1, snapshot, last_write_id: writeId },
       });
       return row ?? null;

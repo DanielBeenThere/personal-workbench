@@ -1,4 +1,4 @@
-import { createCloudData } from "./cloud-data.js?v=v1.13.3";
+import { createCloudData } from "./cloud-data.js?v=v1.13.4";
 
 export const cloudMode = Boolean(globalThis.document?.querySelector('meta[name="workbench-cloud"]')) ||
   new URLSearchParams(globalThis.location?.search).get("cloud") === "1";
@@ -160,7 +160,7 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
         const write = inFlight;
         setStatus("正在同步到云端…");
         const accessToken = await token();
-        let row = await data.save(user.id, remoteRevision, write.snapshot, write.id, accessToken);
+        let row = await data.save(user.id, remoteRevision, write.snapshot, write.id, accessToken, true);
         if (!row) {
           const latest = await data.load(user.id, accessToken);
           if (latest?.last_write_id === write.id) row = latest;
@@ -190,7 +190,7 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
     const user = identity;
     const revisionBefore = state.revision;
     try {
-      const row = await data.load(user.id, await token());
+      const row = await data.load(user.id, await token(), remoteRevision);
       if (identity === user && revisionBefore === state.revision && row?.revision > remoteRevision) apply(row, user);
       if (identity === user && !hasChanges()) setStatus("");
     } catch {
@@ -245,7 +245,18 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
       if (!user) throw new Error("请先登录工作台。");
       const accessToken = await token();
       if (user !== identity) throw new Error("登录账号已变化。");
-      return data.outlookRequest(action, accessToken, body);
+      try {
+        return await data.outlookRequest(action, accessToken, body);
+      } catch (error) {
+        // Never replay a calendar modification after an ambiguous network failure.
+        if (!["list", "get", "status"].includes(action) ||
+            !(error.transient || [502,503,504].includes(error.status))) throw error;
+        await new Promise(resolve => setTimeout(resolve, 900));
+        if (user !== identity) throw new Error("登录账号已变化。");
+        const retryToken = await token();
+        if (user !== identity) throw new Error("登录账号已变化。");
+        return data.outlookRequest(action, retryToken, body);
+      }
     },
     async modelRequest(path, init) {
       const action = /^\/api\/deepseek\/(models|chat|search|transcribe)$/.exec(path)?.[1];
@@ -427,6 +438,12 @@ export function createCloudWorkspace(initialState, data = createCloudData()) {
         else void refreshWorkspace();
       });
       globalThis.addEventListener("focus", refreshWorkspace);
+      globalThis.addEventListener("pageshow", event => {
+        if (event.persisted) void refreshWorkspace();
+      });
+      globalThis.document?.addEventListener?.("visibilitychange", () => {
+        if (!globalThis.document.hidden) void refreshWorkspace();
+      });
       globalThis.addEventListener("beforeunload", event => {
         if (hasChanges()) event.preventDefault();
       });
