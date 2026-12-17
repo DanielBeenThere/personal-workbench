@@ -142,7 +142,9 @@ img.avatar{border-color:var(--portrait-border);background:var(--portrait-backgro
 .deadline-day{margin-bottom:16px}.deadline-day>h3{display:flex;align-items:baseline;gap:9px;margin-bottom:8px;font-size:17px}
 .deadline-day>h3 small{color:var(--sub);font-size:12px;font-weight:400}.deadline-day>:is(.task-card,.task-family)+:is(.task-card,.task-family){margin-top:7px}
 .waiting{color:var(--waiting)}.overdue{color:var(--overdue)}
-.task-disclosure.button{justify-content:flex-start;gap:5px;min-height:28px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.task-disclosure.button{justify-content:flex-start;gap:0;min-height:28px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.task-disclosure .chevron{margin-right:5px}
+.task-disclosure .chevron:has(+ .star){margin-right:8px}
 .task-disclosure .chevron,.task-disclosure .star{flex:none}
 .task-disclosure .task-title{min-width:0}
 .task-disclosure.expanded .chevron,.topic-selected .chevron{transform:rotate(45deg)}
@@ -576,7 +578,7 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .outlook-card,.outlook-hero,.outlook-receipt{background:var(--outlook-bg);border:1px solid var(--outlook-line);color:var(--outlook-ink);border-radius:12px;overflow-wrap:anywhere}
 .outlook-card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;width:100%;padding:12px 14px 0;border-inline-start:3px solid var(--outlook-edge)}
 .outlook-card-meta{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
-.outlook-copy{min-width:0;padding-block:6px}.outlook-copy>strong{font-size:16px}
+.outlook-copy{min-width:0;padding-block:6px}.outlook-copy>strong{font-size:15px}
 .outlook-card .task-schedule-actions .button:first-child:after{background:var(--outlook-line)}
 .deadline-entries .today-card:has(.task-schedule-actions){flex-direction:row;align-items:center}
 .outlook-connected{color:var(--outlook-ink);font-weight:700}
