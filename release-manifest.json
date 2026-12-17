@@ -1,6 +1,14 @@
 {
-  "version": "v1.13.6",
+  "version": "v1.13.7",
   "releases": [
+    {
+      "version": "v1.13.7",
+      "date": "2026-12-17",
+      "bump": "patch",
+      "changes": [
+        "隐藏 Outlook 日程详情中的「日历」字段。"
+      ]
+    },
     {
       "version": "v1.13.6",
       "date": "2026-12-17",

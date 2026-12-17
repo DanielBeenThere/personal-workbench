@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.13.7","date":"2026-12-17","bump":"patch","changes":["隐藏 Outlook 日程详情中的「日历」字段。"]},
   {"version":"v1.13.6","date":"2026-12-17","bump":"patch","changes":["Outlook 日程详情使用左下角返回键，隐藏空白信息，并更新「在 Outlook 打开和编辑」按钮。"]},
   {"version":"v1.13.5","date":"2026-12-17","bump":"patch","changes":["修改密码后退出所有设备，重新登录需使用新密码。普通退出登录仍只影响当前设备。"]},
   {"version":"v1.13.4","date":"2026-12-17","bump":"patch","changes":["减少重复下载，切回工作台时检查同步。网络暂时中断时，Outlook 日程读取自动重试一次。"]},
