@@ -579,6 +579,7 @@ input::placeholder,textarea::placeholder{color:var(--placeholder)}
 .outlook-card{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;width:100%;padding:12px 14px 0;border-inline-start:3px solid var(--outlook-edge)}
 .outlook-card-meta{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
 .outlook-copy{min-width:0;padding-block:6px}.outlook-copy>strong{font-size:15px}
+.outlook-card .task-schedule-actions .button{color:var(--outlook-ink)}
 .outlook-card .task-schedule-actions .button:first-child:after{background:var(--outlook-line)}
 .deadline-entries .today-card:has(.task-schedule-actions){flex-direction:row;align-items:center}
 .outlook-connected{color:var(--outlook-ink);font-weight:700}

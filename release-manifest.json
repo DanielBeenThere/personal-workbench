@@ -1,6 +1,14 @@
 {
-  "version": "v1.14.4",
+  "version": "v1.14.5",
   "releases": [
+    {
+      "version": "v1.14.5",
+      "date": "2026-12-18",
+      "bump": "patch",
+      "changes": [
+        "截止日期中的 Outlook 日程卡片使用与标题一致的深绿色显示「编辑」和「排期」。"
+      ]
+    },
     {
       "version": "v1.14.4",
       "date": "2026-12-18",

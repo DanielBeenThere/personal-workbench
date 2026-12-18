@@ -1,5 +1,6 @@
 // Newest first. Set the candidate's date when its production release is authorized.
 export const releases = [
+  {"version":"v1.14.5","date":"2026-12-18","bump":"patch","changes":["截止日期中的 Outlook 日程卡片使用与标题一致的深绿色显示「编辑」和「排期」。"]},
   {"version":"v1.14.4","date":"2026-12-18","bump":"patch","changes":["修复每日计划无法选择没有子任务的一级任务的问题。带有子任务的一级任务仍可展开选择二级任务。"]},
   {"version":"v1.14.3","date":"2026-12-17","bump":"patch","changes":["修复今日重点完成二级任务时误报还有未完成子任务的问题。仅在确有未完成子任务时追加确认。"]},
   {"version":"v1.14.2","date":"2026-12-17","bump":"patch","changes":["截止日期中的 Outlook 日程标题与任务标题字号统一。任务清单和截止日期中的重点任务统一星标与标题间距，并拉开展开箭头与星标的距离。"]},

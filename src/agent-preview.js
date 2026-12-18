@@ -1,6 +1,6 @@
-import { createLocalAgent } from "./integrations.js?v=v1.14.4";
-import { runWorkspaceTool } from "./workspace-tools.js?v=v1.14.4";
-import { memoryMarkdown } from "./assistant-memory.js?v=v1.14.4";
+import { createLocalAgent } from "./integrations.js?v=v1.14.5";
+import { runWorkspaceTool } from "./workspace-tools.js?v=v1.14.5";
+import { memoryMarkdown } from "./assistant-memory.js?v=v1.14.5";
 
 export const agentPermissions = [
   ["read", "读取工作台", "查看分组、主题、任务、灵感、今日重点、完成记录、每日计划与奖励。"],
