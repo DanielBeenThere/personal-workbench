@@ -1,12 +1,12 @@
-import {eventTime,eventDate} from "./outlook.js?v=v1.14.3";
-import { addCalendarDays } from "./date-utils.js?v=v1.14.3";
-import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.14.3";
+import {eventTime,eventDate} from "./outlook.js?v=v1.14.4";
+import { addCalendarDays } from "./date-utils.js?v=v1.14.4";
+import { sortTasksByDue, strategicThemeGroups } from "./domain.js?v=v1.14.4";
 import {
   dayPlan, needsPlanOutcome, overduePlanDays, planEditChanged, planKinds, plannedTaskPath, planning, removePlan, removeRewardType, removeSlot, repeatDescription, repeatOptions, repeatUnits, selectableTasks,
   resolvedReward, rewardBalances, sameRecurrence, saveDefaultRewards, savePlan, saveRewardType, settlePlan, useReward,
-} from "./planner.js?v=v1.14.3";
-import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.14.3";
-import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.14.3";
+} from "./planner.js?v=v1.14.4";
+import { rewardIcon, rewardIcons } from "./reward-icons.js?v=v1.14.4";
+import { earnedArtwork, walletArtwork } from "./planner-art.js?v=v1.14.4";
 
 const kinds = Object.entries(planKinds);
 const weekday = new Intl.DateTimeFormat("zh-CN", { weekday: "long", timeZone: "UTC" });
@@ -229,7 +229,7 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
         const children = sortTasksByDue(tasks.filter(task => task.parentId === parent.id));
         const choice = task => button(label(task),"plan-task-select",`picker-task${task.priority?' priority':''}`,
           `data-id="${esc(task.id)}"`);
-        if (!children.length) return matches(theme,parent.title,parent.description) ? button(label(parent),"plan-leaf-info","picker-task","disabled title=\"请从任务清单直接排期\"") : "";
+        if (!children.length) return matches(theme,parent.title,parent.description) ? choice(parent) : "";
         const visible=children.filter(task=>matches(theme,parent.title,parent.description,task.title,task.description));
         if (!visible.length) return "";
         const expanded=tokens.length>0 || d.expanded.has(parent.id);
@@ -487,7 +487,12 @@ export function configurePlanner(h, { localDay, render, notify, complete, create
       list.querySelector(`[data-action="plan-picker-toggle"][data-id="${CSS.escape(id)}"]`)?.focus({preventScroll:true});
       return;
     }
-    if (action === "plan-task-select") { if(!data.tasks.some(t=>t.id===id&&t.parentId))return;d.parent.edit.fromTaskList=false;d.parent.edit.event=null;d.parent.edit.taskId = id; backTo(d); return; }
+    if (action === "plan-task-select") {
+      if (!selectableTasks(data).some(task => task.id === id)) return;
+      Object.assign(d.parent.edit, {fromTaskList:false, event:null, taskId:id});
+      backTo(d);
+      return;
+    }
     if (action === "plan-reward-picker") {
       const reward = d.edit.reward;
       const key = reward.mode === "quantity" ? reward.typeId : reward.mode;

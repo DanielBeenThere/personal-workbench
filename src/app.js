@@ -1,13 +1,13 @@
-import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.14.3';
-import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.14.3';
-import {configureOutlook} from './outlook-view.js?v=v1.14.3';
-import {searchWorkspace} from './workspace-search.js?v=v1.14.3';
-import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.14.3';
-import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.14.3';
-import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.14.3';
-import {configurePlanner} from './planner-view.js?v=v1.14.3';
-import {plannedTaskPath} from './planner.js?v=v1.14.3';
-import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.14.3';
+import {api,cloudWorkspace,localDay,openDeadlines,sortTasksByDue,strategicThemeGroups,workloadUnits,assignees as people} from './domain.js?v=v1.14.4';
+import {dueReminders,markRemindersRead} from './task-reminders.js?v=v1.14.4';
+import {configureOutlook} from './outlook-view.js?v=v1.14.4';
+import {searchWorkspace} from './workspace-search.js?v=v1.14.4';
+import {authView, settingsView, appendReleaseHistory, ideaView, chatView, searchResults, settingsAction, bindVoice, archiveReminders, syncAssistant, syncAssistantSession, closeAssistantChat, runDailyFocus, hasUnreadDailyFocus, markDailyFocusRead, agentIntegrationEnabled} from './settings.js?v=v1.14.4';
+import {agentPreviewSection,refreshAgentConnections} from './agent-preview-view.js?v=v1.14.4';
+import {agentAssignment,assignmentLabel,previewConnections} from './agent-preview.js?v=v1.14.4';
+import {configurePlanner} from './planner-view.js?v=v1.14.4';
+import {plannedTaskPath} from './planner.js?v=v1.14.4';
+import {bindSplashPosition,needsSplash,splashScreen,splashSettings,updateSplashDraft} from './splash.js?v=v1.14.4';
 
 const app = document.querySelector('#app');
 // A plain home-screen launch resumes the current view. Auth callbacks still need navigation.
